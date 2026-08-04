@@ -49,12 +49,12 @@ export default function Footer() {
 
           {/* Customer Support */}
           <div>
-            <h4 className="font-display text-xs font-semibold text-white uppercase tracking-wider mb-4">Customer Care</h4>
+            <h4 className="font-display text-xs font-semibold text-white uppercase tracking-wider mb-4">Customer Care & Partners</h4>
             <ul className="space-y-2 text-xs text-slate-400">
               <li><Link href="/orders" className="hover:text-white transition">Track Order</Link></li>
+              <li><Link href="/wholeseller" className="hover:text-accent-cyan font-medium transition">Become a Wholeseller Partner</Link></li>
               <li><Link href="#" className="hover:text-white transition">Shipping & Returns</Link></li>
-              <li><Link href="#" className="hover:text-white transition">Privacy Policy</Link></li>
-              <li><Link href="#" className="hover:text-white transition">Terms of Service</Link></li>
+              <li><Link href="#" className="hover:text-white transition">Privacy Policy & Terms</Link></li>
             </ul>
           </div>
 

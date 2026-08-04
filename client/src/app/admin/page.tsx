@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import AiAssistantWidget from '../../components/AiAssistantWidget';
@@ -10,6 +11,9 @@ import { formatPrice } from '../../lib/utils';
 import { useProductStore } from '../../store/useProductStore';
 import { useOrderStore } from '../../store/useOrderStore';
 import { useCouponStore } from '../../store/useCouponStore';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useWholesellerStore } from '../../store/useWholesellerStore';
+import { isAdminUser } from '../../lib/admin';
 import { parseShippingAddress, formatOrderDate } from '../../lib/orderStatus';
 import {
   LayoutDashboard,
@@ -36,6 +40,7 @@ import {
   User,
   ShieldCheck,
   Check,
+  Lock,
 } from 'lucide-react';
 
 interface Coupon {
@@ -47,10 +52,15 @@ interface Coupon {
 }
 
 export default function AdminDashboardPage() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<'analytics' | 'orders' | 'products' | 'wholesellers' | 'coupons'>('analytics');
   const [isAiOpen, setIsAiOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = isAdminUser(user);
+  const { applications: wholesellerApps, approveApplication, rejectApplication } = useWholesellerStore();
 
   const { products, addProduct, updateProduct, deleteProduct, approveProduct, rejectProduct, resetToDefault } = useProductStore();
   const { orders, fetchAllOrdersAdmin, updateOrderStatusAdmin, updateOrderDetailsAdmin, deleteOrderAdmin } = useOrderStore();
@@ -61,6 +71,29 @@ export default function AdminDashboardPage() {
     fetchAllOrdersAdmin();
     fetchCoupons();
   }, [fetchAllOrdersAdmin, fetchCoupons]);
+
+  if (mounted && !isAdmin) {
+    return (
+      <div className="noise relative min-h-screen bg-background flex flex-col">
+        <Navbar onOpenAiAssistant={() => setIsAiOpen(true)} />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full glass-panel border border-rose-500/30 rounded-3xl p-8 text-center space-y-4 bg-slate-900/90 shadow-2xl">
+            <div className="w-16 h-16 rounded-3xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto border border-rose-500/30 shadow-lg shadow-rose-500/20">
+              <Lock className="w-8 h-8" />
+            </div>
+            <h2 className="text-xl font-extrabold text-white tracking-tight">Admin Access Restricted</h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Only authorized administrator accounts (<strong className="text-white">1233dynoop@gmail.com</strong> & <strong className="text-white">vinaybeluga@gmail.com</strong>) have management permissions to access this control center.
+            </p>
+            <button onClick={() => router.push('/')} className="w-full py-3 rounded-2xl bg-gradient-to-r from-brand-600 to-accent-violet text-white text-xs font-bold shadow-lg shadow-brand-500/25 hover:shadow-glow-brand transition">
+              Return to Homepage
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const productList = mounted ? products : [];
   const orderList = mounted ? orders : [];
@@ -741,9 +774,92 @@ export default function AdminDashboardPage() {
           </FadeIn>
         )}
 
-        {/* Tab 4: Wholeseller Requests Management */}
+        {/* Tab 4: Wholeseller Applications & Requests Management */}
         {activeTab === 'wholesellers' && (
-          <FadeIn>
+          <FadeIn className="space-y-8">
+            {/* Wholeseller Partner Applications */}
+            <div className="glass-panel rounded-3xl p-6 border border-surface-border space-y-5">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <Building2 className="w-5 h-5 text-accent-cyan" /> Wholeseller Partner Applications
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">Review and approve non-admin users to become verified Wholesellers</p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-accent-cyan/15 text-accent-cyan text-xs font-bold border border-accent-cyan/30">
+                  {wholesellerApps.filter((a) => a.status === 'PENDING').length} Pending Review
+                </span>
+              </div>
+
+              {wholesellerApps.length === 0 ? (
+                <div className="p-8 text-center glass-card rounded-2xl text-slate-400 text-xs">
+                  No wholesaler partner applications submitted yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {wholesellerApps.map((app) => (
+                    <div
+                      key={app.id}
+                      className={`p-5 rounded-2xl glass-card border space-y-3 transition ${
+                        app.status === 'PENDING'
+                          ? 'border-accent-cyan/40 bg-accent-cyan/5 shadow-lg'
+                          : app.status === 'APPROVED'
+                          ? 'border-emerald-500/30 bg-emerald-500/5'
+                          : 'border-rose-500/20 opacity-60'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h4 className="font-extrabold text-white text-sm flex items-center gap-2">
+                            {app.companyName}
+                            <span className="text-[10px] font-normal text-slate-400">({app.category})</span>
+                          </h4>
+                          <p className="text-xs text-slate-300">{app.userName} · <span className="text-accent-cyan">{app.userEmail}</span></p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            app.status === 'APPROVED'
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                              : app.status === 'REJECTED'
+                              ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                              : 'bg-accent-cyan/20 text-accent-cyan border border-accent-cyan/40 animate-pulse'
+                          }`}
+                        >
+                          {app.status}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-300 bg-black/30 p-3 rounded-xl border border-white/5 space-y-1">
+                        <div><strong className="text-slate-400">Tax ID:</strong> {app.taxId} | <strong className="text-slate-400">Phone:</strong> {app.phone}</div>
+                        <p className="text-slate-300 text-[11px] mt-1">"{app.pitch}"</p>
+                      </div>
+
+                      {app.status === 'PENDING' && (
+                        <div className="pt-2 flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              approveApplication(app.id);
+                              alert(`Approved ${app.companyName} (${app.userEmail}) as a Wholeseller Partner!`);
+                            }}
+                            className="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-xs font-bold shadow-lg transition flex items-center justify-center gap-1.5"
+                          >
+                            <CheckCircle2 className="w-4 h-4" /> Approve Partner Access
+                          </button>
+                          <button
+                            onClick={() => rejectApplication(app.id)}
+                            className="px-4 py-2 rounded-xl glass-card hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition flex items-center justify-center gap-1"
+                          >
+                            <XCircle className="w-4 h-4" /> Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Pending Wholeseller Product Submissions */}
             <div className="glass-panel rounded-3xl p-6 border border-surface-border mb-8 space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">

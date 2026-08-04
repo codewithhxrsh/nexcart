@@ -7,6 +7,8 @@ import { ShoppingBag, Search, Sparkles, Heart, ShoppingCart, User, Menu, X, LogO
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useWholesellerStore } from '../store/useWholesellerStore';
+import { isAdminUser } from '../lib/admin';
 import AiVisualSearchModal from './AiVisualSearchModal';
 
 interface NavbarProps {
@@ -22,6 +24,10 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
   const cartItems = useCartStore((state) => state.items);
   const wishlistItems = useWishlistStore((state) => state.items);
   const { user, logout } = useAuthStore();
+  const isWholesellerApproved = useWholesellerStore((s) => s.isApprovedWholeseller);
+
+  const isAdmin = isAdminUser(user);
+  const isWholeseller = user && (user.role === 'WHOLESELLER' || isWholesellerApproved(user.email));
 
   const cartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const wishlistCount = wishlistItems.length;
@@ -92,12 +98,16 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
             Orders
             <span className="absolute left-0 -bottom-0.5 h-px w-0 bg-gradient-to-r from-brand-500 to-accent-cyan transition-all duration-300 group-hover:w-full" />
           </Link>
-          <Link href="/wholeseller" className="relative group py-1 hover:text-white transition-colors flex items-center gap-1 text-slate-400 hover:text-accent-cyan">
-            <Building2 className="w-3.5 h-3.5" /> Wholeseller
-          </Link>
-          <Link href="/admin" className="relative group py-1 hover:text-white transition-colors flex items-center gap-1 text-slate-400 hover:text-brand-400">
-            <LayoutDashboard className="w-3.5 h-3.5" /> Admin
-          </Link>
+          {isWholeseller && (
+            <Link href="/wholeseller" className="relative group py-1 hover:text-white transition-colors flex items-center gap-1 text-accent-cyan font-semibold">
+              <Building2 className="w-3.5 h-3.5" /> Partner Hub
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/admin" className="relative group py-1 hover:text-white transition-colors flex items-center gap-1 text-brand-400 font-semibold">
+              <LayoutDashboard className="w-3.5 h-3.5" /> Admin
+            </Link>
+          )}
           <button
             onClick={onOpenAiAssistant}
             className="flex items-center gap-1.5 text-accent-cyan hover:text-white font-semibold transition-colors"
@@ -200,9 +210,16 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
           <Link href="/wishlist" className="text-sm text-slate-200 py-1" onClick={() => setMobileMenuOpen(false)}>
             Wishlist ({wishlistCount})
           </Link>
-          <Link href="/admin" className="text-sm text-slate-200 py-1" onClick={() => setMobileMenuOpen(false)}>
-            Admin Dashboard
-          </Link>
+          {isWholeseller && (
+            <Link href="/wholeseller" className="text-sm text-accent-cyan font-bold py-1" onClick={() => setMobileMenuOpen(false)}>
+              Partner Hub
+            </Link>
+          )}
+          {isAdmin && (
+            <Link href="/admin" className="text-sm text-brand-400 font-bold py-1" onClick={() => setMobileMenuOpen(false)}>
+              Admin Dashboard
+            </Link>
+          )}
           <button
             onClick={() => {
               setMobileMenuOpen(false);
