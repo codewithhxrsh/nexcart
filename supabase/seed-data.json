@@ -1,0 +1,158 @@
+{
+  "coupons": [
+    {
+      "code": "NEXAI10",
+      "discount_percent": 10,
+      "is_active": true
+    }
+  ],
+  "categories": [
+    {
+      "name": "Audio & Sound",
+      "slug": "audio",
+      "description": "Wireless headphones, earbuds, and spatial audio speakers"
+    },
+    {
+      "name": "Wearables & Fitness",
+      "slug": "wearables",
+      "description": "Smartwatches, health trackers, and biometrics"
+    },
+    {
+      "name": "Computing & Gaming",
+      "slug": "computing",
+      "description": "AI laptops, mechanical keyboards, and OLED monitors"
+    },
+    {
+      "name": "Smart Home & AI",
+      "slug": "smart-home",
+      "description": "Automated lighting, AI security hubs, and voice gear"
+    },
+    {
+      "name": "Camera & Vision",
+      "slug": "camera",
+      "description": "4K webcams, action cameras, and stabilizer gimbals"
+    }
+  ],
+  "products": [
+    {
+      "title": "AuraSound Pro ANC Wireless Headphones",
+      "slug": "aurasound-pro-anc-headphones",
+      "description": "Immerse yourself in studio-grade acoustics powered by custom 45mm beryllium drivers and hybrid active noise cancellation.",
+      "ai_summary": "Top-tier active noise cancellation with 40h battery life and ultra-comfortable memory foam ear cushions.",
+      "ai_pros": ["Exceptional noise cancellation", "40-hour battery life", "Ultra-fast USB-C charging"],
+      "ai_cons": ["Slightly bulky carrying case", "Touch controls take practice"],
+      "price": 299.99,
+      "discount_price": 249.99,
+      "stock": 45,
+      "brand": "AuraSound",
+      "images": [
+        "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=800&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1484704849700-f032a568e944?q=80&w=800&auto=format&fit=crop"
+      ],
+      "rating": 4.8,
+      "review_count": 128,
+      "category": "Audio & Sound",
+      "is_featured": true,
+      "specifications": {
+        "Battery Life": "40 Hours (ANC On)",
+        "Connectivity": "Bluetooth 5.3 & 3.5mm Aux",
+        "Driver Size": "45mm Beryllium",
+        "Weight": "250g"
+      }
+    },
+    {
+      "title": "PulseFit Ultra Smartwatch & Health Hub",
+      "slug": "pulsefit-ultra-smartwatch",
+      "description": "Track real-time heart rate variability, sleep stages, VO2 max, and blood oxygen with aerospace-grade titanium casing.",
+      "ai_summary": "Ideal for fitness enthusiasts wanting medical-grade tracking accuracy and 7-day continuous battery life.",
+      "ai_pros": ["Titanium build quality", "7-day battery life", "Bright 2000-nit AMOLED display"],
+      "ai_cons": ["Proprietary charger cable", "Requires smartphone app for sync"],
+      "price": 199.99,
+      "discount_price": 179.99,
+      "stock": 28,
+      "brand": "PulseFit",
+      "images": [
+        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800&auto=format&fit=crop"
+      ],
+      "rating": 4.7,
+      "review_count": 94,
+      "category": "Wearables & Fitness",
+      "is_featured": true,
+      "specifications": {
+        "Display": "1.4\" Sapphire AMOLED",
+        "Water Resistance": "5 ATM / 50m",
+        "Sensors": "Optical HR, SpO2, ECG, GPS"
+      }
+    },
+    {
+      "title": "CyberDeck X RGB Mechanical Keyboard",
+      "slug": "cyberdeck-x-rgb-keyboard",
+      "description": "Custom hot-swappable mechanical keyboard with lubricated linear switches, gasket mount structure, and per-key RGB backlighting.",
+      "ai_summary": "Enthusiast-level typing experience out of the box with thocky acoustics and wireless triple-mode connectivity.",
+      "ai_pros": ["Pre-lubed linear switches", "Triple mode (2.4G, BT, Type-C)", "Solid CNC Aluminum plate"],
+      "ai_cons": ["Heavy to carry around"],
+      "price": 149.99,
+      "stock": 60,
+      "brand": "CyberTech",
+      "images": [
+        "https://images.unsplash.com/photo-1587829741301-dc798b83add3?q=80&w=800&auto=format&fit=crop"
+      ],
+      "rating": 4.9,
+      "review_count": 210,
+      "category": "Computing & Gaming",
+      "is_featured": true,
+      "specifications": {
+        "Switch Type": "Linear Mechanical (Pre-lubed)",
+        "Connectivity": "2.4GHz Wireless / Bluetooth 5.1 / USB-C",
+        "Keycaps": "Double-shot PBT Cherry Profile"
+      }
+    },
+    {
+      "title": "LuminaAI Smart Ambient Light Bar",
+      "slug": "luminaai-smart-light-bar",
+      "description": "Sync your desk monitor lighting dynamically with on-screen content and music using camera-free AI color tracking.",
+      "ai_summary": "Elevates your workspace atmosphere with low latency light synchronization and zero screen glare.",
+      "ai_pros": ["Zero monitor screen glare", "Dynamic sound-to-light reactive mode", "Smart app & voice control"],
+      "ai_cons": ["Power adapter block is large"],
+      "price": 89.99,
+      "discount_price": 69.99,
+      "stock": 100,
+      "brand": "Lumina",
+      "images": [
+        "https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=800&auto=format&fit=crop"
+      ],
+      "rating": 4.6,
+      "review_count": 56,
+      "category": "Smart Home & AI",
+      "is_featured": false,
+      "specifications": {
+        "Mount Type": "Universal Monitor Clamp",
+        "Color Temperature": "2700K - 6500K RGBW",
+        "Protocol": "Wi-Fi 2.4GHz + Matter Compatible"
+      }
+    },
+    {
+      "title": "VisionPro 4K HDR Web Streaming Camera",
+      "slug": "visionpro-4k-webcam",
+      "description": "Ultra HD 4K 60fps streaming webcam featuring AI auto-framing, dual noise-canceling mics, and HDR color accuracy.",
+      "ai_summary": "Professional creator webcam delivering crisp 4K imagery with smart subject tracking in low-light environments.",
+      "ai_pros": ["True 4K 60FPS output", "AI Auto-framing tracking", "Built-in physical privacy shutter"],
+      "ai_cons": ["Requires USB 3.0 port for 4K"],
+      "price": 159.99,
+      "stock": 19,
+      "brand": "VisionTech",
+      "images": [
+        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=800&auto=format&fit=crop"
+      ],
+      "rating": 4.5,
+      "review_count": 42,
+      "category": "Camera & Vision",
+      "is_featured": true,
+      "specifications": {
+        "Resolution": "4K UHD (3840x2160) @ 60fps",
+        "FOV": "90° Adjustable",
+        "Microphone": "Dual Omnidirectional Noise-Canceling"
+      }
+    }
+  ]
+}
