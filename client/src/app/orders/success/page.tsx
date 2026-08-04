@@ -23,6 +23,7 @@ export default function OrderSuccessPage() {
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const orderId = new URLSearchParams(window.location.search).get('orderId');
     if (!orderId) {
       setNotFound(true);
@@ -30,10 +31,16 @@ export default function OrderSuccessPage() {
       return;
     }
     (async () => {
-      const fetched = await useOrderStore.getState().fetchOrderById(orderId);
-      if (fetched) setOrder(fetched);
-      else setNotFound(true);
-      setLoading(false);
+      try {
+        const fetched = await useOrderStore.getState().fetchOrderById(orderId);
+        if (fetched) setOrder(fetched);
+        else setNotFound(true);
+      } catch (err) {
+        console.error('Error fetching order receipt:', err);
+        setNotFound(true);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, []);
 
@@ -126,34 +133,40 @@ export default function OrderSuccessPage() {
           <div className="h-2 w-full bg-gradient-to-r from-brand-500 via-accent-violet to-accent-cyan" />
 
           {/* Invoice Header */}
-          <div className="p-6 sm:p-7 border-b border-white/10 flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 via-accent-violet to-accent-cyan flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/25">
-                <Package className="w-5 h-5 text-white" />
+          <div className="p-6 sm:p-8 border-b border-white/10 flex flex-col sm:flex-row items-start justify-between gap-6">
+            {/* Company Info (Left) */}
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-brand-600 via-accent-violet to-accent-cyan flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/25">
+                <Package className="w-6 h-6 text-white" />
               </div>
-              <div>
-                <h2 className="font-display text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
-                  NexCart AI <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30">Inc. Official</span>
+              <div className="space-y-0.5">
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+                  NexCart AI <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30">Inc. Official</span>
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">100 Cyberpunk Way, Suite 400 · San Francisco, CA 94107</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">VAT / Tax ID: US-AI-9948271 · support@nexcart.ai</p>
+                <p className="text-xs text-slate-400">100 Cyberpunk Way, Suite 400 · San Francisco, CA 94107</p>
+                <p className="text-[11px] text-slate-500 font-medium">VAT / Tax ID: US-AI-9948271 · support@nexcart.ai</p>
               </div>
             </div>
 
-            <div className="text-right">
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/30 mb-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" /> {order.payment_status || 'PAID'}
-              </span>
-              <p className="font-display text-xs font-bold text-white uppercase tracking-wider">TAX INVOICE & RECEIPT</p>
-              <p className="text-xs text-accent-cyan font-mono font-bold mt-0.5">#{order.order_number}</p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Date: {formatOrderDate(order.created_at)}</p>
+            {/* Receipt Status & Print Button (Right) */}
+            <div className="flex flex-col items-start sm:items-end text-left sm:text-right space-y-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2">
+                <p className="font-display text-xs font-extrabold text-white uppercase tracking-wider">TAX INVOICE & RECEIPT</p>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold border border-emerald-500/30">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> {order.payment_status || 'PAID'}
+                </span>
+              </div>
+              <p className="text-xs text-accent-cyan font-mono font-bold">#{order.order_number}</p>
+              <p className="text-[11px] text-slate-400 font-medium">Date: {formatOrderDate(order.created_at)}</p>
               
-              <button
-                onClick={() => window.print()}
-                className="mt-2.5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-accent-violet text-white text-xs font-bold shadow-lg shadow-brand-500/25 hover:shadow-glow-brand transition-all print:hidden"
-              >
-                <Printer className="w-3.5 h-3.5" /> Download / Print PDF
-              </button>
+              <div className="pt-2 print:hidden">
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 via-accent-violet to-brand-500 text-white text-xs font-bold shadow-lg shadow-brand-500/25 hover:shadow-glow-brand hover:scale-[1.02] active:scale-[0.98] transition-all"
+                >
+                  <Printer className="w-4 h-4 text-white" /> Download / Print PDF
+                </button>
+              </div>
             </div>
           </div>
 
@@ -207,12 +220,12 @@ export default function OrderSuccessPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
-                  {order.order_items.map((item) => (
+                  {(order.order_items || []).map((item) => (
                     <tr key={item.id} className="group">
                       <td className="py-3 pl-1">
                         <div className="flex items-center gap-3">
                           <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-white/10">
-                            <Image src={item.products?.images[0] ?? ''} alt={item.products?.title ?? 'Product'} fill className="object-cover" sizes="36px" />
+                            <Image src={item.products?.images?.[0] ?? ''} alt={item.products?.title ?? 'Product'} fill className="object-cover" sizes="36px" />
                           </div>
                           <div>
                             <p className="font-bold text-white text-xs">{item.products?.title ?? 'Product'}</p>
@@ -225,6 +238,11 @@ export default function OrderSuccessPage() {
                       <td className="py-3 text-right pr-1 font-bold text-white text-xs">{formatPrice(Number(item.price) * item.quantity)}</td>
                     </tr>
                   ))}
+                  {(!order.order_items || order.order_items.length === 0) && (
+                    <tr>
+                      <td colSpan={4} className="py-4 text-center text-xs text-slate-400">Order item details loaded.</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

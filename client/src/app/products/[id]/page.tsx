@@ -8,12 +8,13 @@ import Footer from '../../../components/Footer';
 import ProductCard from '../../../components/ProductCard';
 import AiAssistantWidget from '../../../components/AiAssistantWidget';
 import ReviewSentiment from '../../../components/ReviewSentiment';
+import AiBargainModal from '../../../components/AiBargainModal';
 import FadeIn from '../../../components/animations/FadeIn';
 import { formatPrice } from '../../../lib/utils';
 import { useCartStore } from '../../../store/useCartStore';
 import { useWishlistStore } from '../../../store/useWishlistStore';
 import { useProductStore } from '../../../store/useProductStore';
-import { Star, ShoppingCart, Heart, ShieldCheck, Truck, RotateCcw, ChevronRight } from 'lucide-react';
+import { Star, ShoppingCart, Heart, ShieldCheck, Truck, RotateCcw, ChevronRight, Zap } from 'lucide-react';
 
 export default function ProductDetailPage({ params }: { params: { id: string } }) {
   const [mounted, setMounted] = useState(false);
@@ -21,6 +22,7 @@ export default function ProductDetailPage({ params }: { params: { id: string } }
   const [quantity, setQuantity] = useState<number>(1);
   const [added, setAdded] = useState<boolean>(false);
   const [isAiOpen, setIsAiOpen] = useState<boolean>(false);
+  const [isBargainOpen, setIsBargainOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setMounted(true);
@@ -128,31 +130,40 @@ export default function ProductDetailPage({ params }: { params: { id: string } }
 
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{product.description}</p>
 
-              {/* Add to Cart Actions */}
-              <div className="flex items-center gap-4 pt-2">
-                <div className="flex items-center gap-3 rounded-2xl glass-card px-4 py-3 border border-white/10">
-                  <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="text-slate-400 hover:text-white font-bold text-sm px-1">-</button>
-                  <span className="text-sm font-bold text-white px-2">{quantity}</span>
-                  <button onClick={() => setQuantity(quantity + 1)} className="text-slate-400 hover:text-white font-bold text-sm px-1">+</button>
+              {/* Add to Cart & AI Bargain Actions */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 rounded-2xl glass-card px-4 py-3 border border-white/10">
+                    <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="text-slate-400 hover:text-white font-bold text-sm px-1">-</button>
+                    <span className="text-sm font-bold text-white px-2">{quantity}</span>
+                    <button onClick={() => setQuantity(quantity + 1)} className="text-slate-400 hover:text-white font-bold text-sm px-1">+</button>
+                  </div>
+
+                  <button
+                    onClick={handleAddToCart}
+                    className={`flex-1 py-3.5 px-6 rounded-2xl font-bold text-xs transition-all shadow-xl flex items-center justify-center gap-2 ${
+                      added ? 'bg-emerald-600 text-white' : 'bg-gradient-to-r from-brand-600 to-accent-violet text-white hover:opacity-95 shadow-brand-500/30'
+                    }`}
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    {added ? 'Added to Shopping Cart!' : 'Add to Cart'}
+                  </button>
+
+                  <button
+                    onClick={() => toggleWishlist(product)}
+                    className={`p-3.5 rounded-2xl glass-card border transition ${
+                      isWished ? 'text-rose-500 border-rose-500/40 bg-rose-500/20' : 'text-slate-400 border-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Heart className={`w-5 h-5 ${isWished ? 'fill-current' : ''}`} />
+                  </button>
                 </div>
 
                 <button
-                  onClick={handleAddToCart}
-                  className={`flex-1 py-3.5 px-6 rounded-2xl font-bold text-xs transition-all shadow-xl flex items-center justify-center gap-2 ${
-                    added ? 'bg-emerald-600 text-white' : 'bg-gradient-to-r from-brand-600 to-accent-violet text-white hover:opacity-95 shadow-brand-500/30'
-                  }`}
+                  onClick={() => setIsBargainOpen(true)}
+                  className="w-full py-3 rounded-2xl glass-card border border-accent-cyan/40 text-accent-cyan hover:bg-accent-cyan/15 font-bold text-xs shadow-lg transition flex items-center justify-center gap-2"
                 >
-                  <ShoppingCart className="w-4 h-4" />
-                  {added ? 'Added to Shopping Cart!' : 'Add to Cart'}
-                </button>
-
-                <button
-                  onClick={() => toggleWishlist(product)}
-                  className={`p-3.5 rounded-2xl glass-card border transition ${
-                    isWished ? 'text-rose-500 border-rose-500/40 bg-rose-500/20' : 'text-slate-400 border-white/10 hover:text-white'
-                  }`}
-                >
-                  <Heart className={`w-5 h-5 ${isWished ? 'fill-current' : ''}`} />
+                  <Zap className="w-4 h-4 text-accent-cyan animate-pulse" /> Negotiate Price with AI Bargain Assistant
                 </button>
               </div>
 
@@ -200,6 +211,7 @@ export default function ProductDetailPage({ params }: { params: { id: string } }
       </main>
 
       <Footer />
+      {product && <AiBargainModal product={product} isOpen={isBargainOpen} onClose={() => setIsBargainOpen(false)} />}
     </div>
   );
 }

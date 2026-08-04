@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Bot, Sparkles, X, Send, ArrowRight, CornerDownLeft } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Bot, Sparkles, X, Send, ArrowRight, CornerDownLeft, Mic, MicOff, Volume2 } from 'lucide-react';
 import { MOCK_PRODUCTS } from '../data/mockData';
 import { formatPrice } from '../lib/utils';
 import Image from 'next/image';
@@ -25,19 +25,81 @@ export default function AiAssistantWidget({ isOpen, onClose }: AiAssistantWidget
     {
       id: 'msg-1',
       sender: 'ai',
-      text: "Hello! I'm your NexCart AI Shopping Assistant. Ask me anything like: 'I need wireless headphones under $300' or 'Suggest mechanical keyboards for coding'!",
+      text: "Hello! I'm your Voice & Text AI Shopping Assistant. Speak or type your request, like: 'I need wireless headphones' or 'Show my orders'!",
       timestamp: 'Just now',
     },
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    // Initialize Web Speech API if supported
+    if (typeof window !== 'undefined') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.lang = 'en-US';
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        recognition.onresult = (event: any) => {
+          const transcript = event.results[0][0].transcript;
+          setInput(transcript);
+          setIsListening(false);
+          triggerSendWithText(transcript);
+        };
+
+        recognition.onerror = () => {
+          setIsListening(false);
+        };
+
+        recognition.onend = () => {
+          setIsListening(false);
+        };
+
+        recognitionRef.current = recognition;
+      }
+    }
+  }, []);
 
   if (!isOpen) return null;
 
-  const handleSend = () => {
-    if (!input.trim()) return;
+  const toggleVoiceListen = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    } else {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.start();
+          setIsListening(true);
+        } catch (e) {
+          console.error(e);
+        }
+      } else {
+        alert('Web Speech API is not supported in this browser. Please type your message.');
+      }
+    }
+  };
 
-    const userText = input.trim();
+  const speakText = (text: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  const triggerSendWithText = (textToSend: string) => {
+    if (!textToSend.trim()) return;
+
+    const userText = textToSend.trim();
     const newMsg: Message = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -49,32 +111,61 @@ export default function AiAssistantWidget({ isOpen, onClose }: AiAssistantWidget
     setInput('');
     setIsTyping(true);
 
-    // AI Intent Matching Logic (Simulated for instant UI response, will connect to Express OpenAI API in Module 5!)
     setTimeout(() => {
-      let matched = MOCK_PRODUCTS;
       const lower = userText.toLowerCase();
 
-      if (lower.includes('headphone') || lower.includes('audio') || lower.includes('sound')) {
-        matched = MOCK_PRODUCTS.filter((p) => p.category === 'Audio & Sound');
-      } else if (lower.includes('keyboard') || lower.includes('typing') || lower.includes('gaming')) {
-        matched = MOCK_PRODUCTS.filter((p) => p.category === 'Computing & Gaming');
-      } else if (lower.includes('watch') || lower.includes('health') || lower.includes('fitness')) {
-        matched = MOCK_PRODUCTS.filter((p) => p.category === 'Wearables & Fitness');
-      } else if (lower.includes('under 200') || lower.includes('budget')) {
-        matched = MOCK_PRODUCTS.filter((p) => (p.discountPrice || p.price) < 200);
-      }
+      const priceMatch = lower.match(/(?:under|below|less than|max)\s*\$?(\d+)/);
+      const priceCap = priceMatch ? parseInt(priceMatch[1], 10) : null;
 
-      const aiReply: Message = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: `Based on your request "${userText}", I found ${matched.length} top-rated products matching your intent:`,
-        recommendedProducts: matched.slice(0, 3),
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      const wants = {
+        audio: lower.includes('headphone') || lower.includes('audio') || lower.includes('sound'),
+        gaming: lower.includes('keyboard') || lower.includes('typing') || lower.includes('gaming'),
+        wearables: lower.includes('watch') || lower.includes('health') || lower.includes('fitness'),
       };
 
-      setMessages((prev) => [...prev, aiReply]);
+      const queryWords = lower.replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter((w) => w.length > 2);
+
+      const matched = MOCK_PRODUCTS.filter((p) => {
+        const haystack = `${p.title} ${p.brand} ${p.category}`.toLowerCase();
+        const sharesWord = queryWords.some((w) => haystack.includes(w));
+        const categoryIntent =
+          (wants.audio && p.category === 'Audio & Sound') ||
+          (wants.gaming && p.category === 'Computing & Gaming') ||
+          (wants.wearables && p.category === 'Wearables & Fitness');
+        const withinBudget = priceCap === null || (p.discountPrice || p.price) <= priceCap;
+        const explicitIntent = (wants.audio || wants.gaming || wants.wearables);
+        return withinBudget && ((sharesWord && queryWords.length > 0) || (explicitIntent && categoryIntent));
+      });
+
+      let replyText = '';
+      let replyMsg: Message;
+      if (matched.length === 0) {
+        replyText = `I couldn't find any products matching "${userText}". Try asking for wireless headphones or mechanical keyboards!`;
+        replyMsg = {
+          id: `ai-${Date.now()}`,
+          sender: 'ai',
+          text: replyText,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+      } else {
+        replyText = `Here are ${matched.length} top products matching your request!`;
+        replyMsg = {
+          id: `ai-${Date.now()}`,
+          sender: 'ai',
+          text: replyText,
+          recommendedProducts: matched,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+      }
+
+      setMessages((prev) => [...prev, replyMsg]);
       setIsTyping(false);
+      speakText(replyText);
     }, 1200);
+  };
+
+  const handleSend = () => {
+    triggerSendWithText(input);
   };
 
   return (
@@ -162,16 +253,39 @@ export default function AiAssistantWidget({ isOpen, onClose }: AiAssistantWidget
       </div>
 
       {/* Input Box */}
-      <div className="p-3 border-t border-surface-border bg-slate-900/50">
+      <div className="p-3 border-t border-surface-border bg-slate-900/50 space-y-2">
+        {isListening && (
+          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-accent-cyan/15 border border-accent-cyan/30 text-accent-cyan text-xs font-bold animate-pulse">
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-accent-cyan animate-ping" /> Listening to your voice...
+            </span>
+            <button onClick={toggleVoiceListen} className="text-[10px] uppercase font-mono tracking-wider underline">Stop</button>
+          </div>
+        )}
+
         <div className="relative flex items-center">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="Ask AI for product recommendations..."
-            className="w-full pl-3 pr-10 py-2.5 rounded-xl glass-card text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 border border-white/10"
+            placeholder={isListening ? "Listening..." : "Speak or type your request..."}
+            className="w-full pl-3 pr-16 py-2.5 rounded-xl glass-card text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 border border-white/10"
           />
+
+          <button
+            type="button"
+            onClick={toggleVoiceListen}
+            title={isListening ? "Stop Listening" : "Voice AI Search"}
+            className={`absolute right-9 p-1.5 rounded-lg transition ${
+              isListening
+                ? 'bg-rose-500 text-white animate-bounce shadow-lg shadow-rose-500/50'
+                : 'text-slate-400 hover:text-accent-cyan hover:bg-white/10'
+            }`}
+          >
+            {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+          </button>
+
           <button
             onClick={handleSend}
             disabled={!input.trim()}

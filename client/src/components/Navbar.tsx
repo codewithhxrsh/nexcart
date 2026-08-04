@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag, Search, Sparkles, Heart, ShoppingCart, User, Menu, X, LogOut, LayoutDashboard, Building2 } from 'lucide-react';
+import { ShoppingBag, Search, Sparkles, Heart, ShoppingCart, User, Menu, X, LogOut, LayoutDashboard, Building2, Camera } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { useWishlistStore } from '../store/useWishlistStore';
 import { useAuthStore } from '../store/useAuthStore';
+import AiVisualSearchModal from './AiVisualSearchModal';
 
 interface NavbarProps {
   onOpenAiAssistant?: () => void;
@@ -16,6 +17,7 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
 
   const cartItems = useCartStore((state) => state.items);
   const wishlistItems = useWishlistStore((state) => state.items);
@@ -32,38 +34,49 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 glass-panel border-b border-surface-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-3 shrink-0 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-accent-violet flex items-center justify-center shadow-lg shadow-brand-500/30 group-hover:rotate-6 group-hover:scale-105 transition-transform">
-            <ShoppingBag className="w-5 h-5 text-white" />
-          </div>
-          <span className="font-display text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-brand-500 tracking-tight">
-            NexCart<span className="text-accent-cyan">.AI</span>
-          </span>
-        </Link>
+    <>
+      <header className="sticky top-0 z-50 glass-panel border-b border-surface-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Brand Logo */}
+          <Link href="/" className="flex items-center gap-3 shrink-0 group">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-accent-violet flex items-center justify-center shadow-lg shadow-brand-500/30 group-hover:rotate-6 group-hover:scale-105 transition-transform">
+              <ShoppingBag className="w-5 h-5 text-white" />
+            </div>
+            <span className="font-display text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-brand-500 tracking-tight">
+              NexCart<span className="text-accent-cyan">.AI</span>
+            </span>
+          </Link>
 
-        {/* Global Smart Search Form */}
-        <form onSubmit={handleSearchSubmit} className="hidden md:flex flex-1 max-w-md relative">
-          <div className="relative w-full">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search products e.g. 'headphones'..."
-              className="w-full pl-10 pr-24 py-2 rounded-full glass-card text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 border border-white/10 transition"
-            />
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-            <button
-              type="button"
-              onClick={onOpenAiAssistant}
-              className="absolute right-1.5 top-1 px-2.5 py-1 rounded-full bg-brand-600/80 hover:bg-brand-600 text-white text-[10px] font-semibold flex items-center gap-1 transition"
-            >
-              <Sparkles className="w-3 h-3 text-accent-cyan" /> Ask AI
-            </button>
-          </div>
-        </form>
+          {/* Global Smart Search Form */}
+          <form onSubmit={handleSearchSubmit} className="hidden md:flex flex-1 max-w-md relative">
+            <div className="relative w-full">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search products e.g. 'headphones'..."
+                className="w-full pl-10 pr-28 py-2 rounded-full glass-card text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 border border-white/10 transition"
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              
+              <button
+                type="button"
+                onClick={() => setIsVisualSearchOpen(true)}
+                title="AI Visual Image Search"
+                className="absolute right-20 top-1.5 p-1 rounded-full hover:bg-white/10 text-slate-400 hover:text-accent-cyan transition flex items-center gap-1"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAiAssistant}
+                className="absolute right-1.5 top-1 px-2.5 py-1 rounded-full bg-brand-600/80 hover:bg-brand-600 text-white text-[10px] font-semibold flex items-center gap-1 transition"
+              >
+                <Sparkles className="w-3 h-3 text-accent-cyan" /> Ask AI
+              </button>
+            </div>
+          </form>
 
         {/* Desktop Navigation Links */}
         <nav className="hidden lg:flex items-center gap-7 text-xs font-medium text-slate-300">
@@ -201,6 +214,9 @@ export default function Navbar({ onOpenAiAssistant }: NavbarProps) {
           </button>
         </div>
       )}
-    </header>
+      </header>
+
+      <AiVisualSearchModal isOpen={isVisualSearchOpen} onClose={() => setIsVisualSearchOpen(false)} />
+    </>
   );
 }

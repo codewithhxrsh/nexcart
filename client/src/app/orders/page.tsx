@@ -10,13 +10,14 @@ import AiAssistantWidget from '../../components/AiAssistantWidget';
 import { formatPrice } from '../../lib/utils';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useOrderStore } from '../../store/useOrderStore';
+import OrderTrackerModal from '../../components/OrderTrackerModal';
 import {
   effectiveStatus, stepIndex, ORDER_STEPS, statusLabel,
   formatOrderDate, formatOrderTime, parseShippingAddress,
 } from '../../lib/orderStatus';
 import {
   Package, Truck, CheckCircle2, Clock, ArrowRight, PackageOpen,
-  ReceiptText, ShieldCheck, ChevronDown, User, Sparkles, XCircle,
+  ReceiptText, ShieldCheck, ChevronDown, User, Sparkles, XCircle, Navigation,
 } from 'lucide-react';
 
 const STEP_META = [
@@ -28,6 +29,7 @@ const STEP_META = [
 export default function OrdersPage() {
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [trackingOrder, setTrackingOrder] = useState<any>(null);
   const user = useAuthStore((s) => s.user);
   const { orders, loading, fetchOrders } = useOrderStore();
 
@@ -278,6 +280,12 @@ export default function OrdersPage() {
                           <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold">
                             <ShieldCheck className="w-3.5 h-3.5" /> Payment {order.payment_status}
                           </span>
+                          <button
+                            onClick={() => setTrackingOrder(order)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-card border border-accent-cyan/40 text-accent-cyan hover:bg-accent-cyan/15 text-xs font-bold transition"
+                          >
+                            <Navigation className="w-3.5 h-3.5 text-accent-cyan" /> Track Live GPS
+                          </button>
                           <Link
                             href={`/orders/success?orderId=${order.id}`}
                             className="group/receipt inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-accent-violet text-white text-xs font-bold shadow-brand-500/20 shadow-lg hover:shadow-glow-brand transition-all"
@@ -337,6 +345,7 @@ export default function OrdersPage() {
       </main>
 
       <Footer />
+      {trackingOrder && <OrderTrackerModal order={trackingOrder} isOpen={Boolean(trackingOrder)} onClose={() => setTrackingOrder(null)} />}
     </div>
   );
 }
