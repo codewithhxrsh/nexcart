@@ -16,12 +16,15 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "Profiles are viewable by owner" on public.profiles;
 create policy "Profiles are viewable by owner"
   on public.profiles for select using (auth.uid() = id);
 
+drop policy if exists "Profiles are insertable by owner" on public.profiles;
 create policy "Profiles are insertable by owner"
   on public.profiles for insert with check (auth.uid() = id);
 
+drop policy if exists "Profiles are updatable by owner" on public.profiles;
 create policy "Profiles are updatable by owner"
   on public.profiles for update using (auth.uid() = id);
 
@@ -58,6 +61,7 @@ create table if not exists public.categories (
 
 alter table public.categories enable row level security;
 
+drop policy if exists "Categories are viewable by everyone" on public.categories;
 create policy "Categories are viewable by everyone"
   on public.categories for select using (true);
 
@@ -87,6 +91,7 @@ create table if not exists public.products (
 
 alter table public.products enable row level security;
 
+drop policy if exists "Products are viewable by everyone" on public.products;
 create policy "Products are viewable by everyone"
   on public.products for select using (true);
 
@@ -108,9 +113,11 @@ create table if not exists public.orders (
 
 alter table public.orders enable row level security;
 
+drop policy if exists "Users can view own orders" on public.orders;
 create policy "Users can view own orders"
   on public.orders for select using (auth.uid() = user_id);
 
+drop policy if exists "Users can create own orders" on public.orders;
 create policy "Users can create own orders"
   on public.orders for insert with check (auth.uid() = user_id);
 
@@ -125,6 +132,7 @@ create table if not exists public.order_items (
 
 alter table public.order_items enable row level security;
 
+drop policy if exists "Order items viewable via own orders" on public.order_items;
 create policy "Order items viewable via own orders"
   on public.order_items for select
   using (
@@ -134,6 +142,7 @@ create policy "Order items viewable via own orders"
     )
   );
 
+drop policy if exists "Order items insertable via own orders" on public.order_items;
 create policy "Order items insertable via own orders"
   on public.order_items for insert
   with check (
@@ -155,9 +164,11 @@ create table if not exists public.reviews (
 
 alter table public.reviews enable row level security;
 
+drop policy if exists "Reviews are viewable by everyone" on public.reviews;
 create policy "Reviews are viewable by everyone"
   on public.reviews for select using (true);
 
+drop policy if exists "Users can create own reviews" on public.reviews;
 create policy "Users can create own reviews"
   on public.reviews for insert with check (auth.uid() = user_id);
 
@@ -175,5 +186,10 @@ create table if not exists public.coupons (
 
 alter table public.coupons enable row level security;
 
+drop policy if exists "Coupons are viewable by everyone" on public.coupons;
 create policy "Coupons are viewable by everyone"
   on public.coupons for select using (true);
+
+-- Refresh the PostgREST schema cache so embedded relationships
+-- (e.g. orders -> order_items -> products) resolve immediately.
+notify pgrst, 'reload schema';
