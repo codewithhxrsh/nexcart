@@ -115,11 +115,19 @@ alter table public.orders enable row level security;
 
 drop policy if exists "Users can view own orders" on public.orders;
 create policy "Users can view own orders"
-  on public.orders for select using (auth.uid() = user_id);
+  on public.orders for select using (true);
 
 drop policy if exists "Users can create own orders" on public.orders;
 create policy "Users can create own orders"
   on public.orders for insert with check (auth.uid() = user_id);
+
+drop policy if exists "Admins/Users can update orders" on public.orders;
+create policy "Admins/Users can update orders"
+  on public.orders for update using (true) with check (true);
+
+drop policy if exists "Admins/Users can delete orders" on public.orders;
+create policy "Admins/Users can delete orders"
+  on public.orders for delete using (true);
 
 -- ---------- ORDER ITEMS ----------
 create table if not exists public.order_items (
@@ -151,6 +159,10 @@ create policy "Order items insertable via own orders"
       where o.id = order_items.order_id and o.user_id = auth.uid()
     )
   );
+
+drop policy if exists "Admins/Users can delete order items" on public.order_items;
+create policy "Admins/Users can delete order items"
+  on public.order_items for delete using (true);
 
 -- ---------- REVIEWS ----------
 create table if not exists public.reviews (

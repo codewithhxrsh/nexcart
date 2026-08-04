@@ -26,6 +26,64 @@
   }
 }
 
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+/* Print Styles for Executive Single-Page PDF Invoice Download */
+@media print {
+  html, body {
+    background: #090d16 !important;
+    color: #f8fafc !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide header, footer, background noise, action buttons, browser chrome */
+  header, footer, nav, button, .print\:hidden, .noise::before {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Isolate printable invoice container to fit 1 single A4 page cleanly */
+  #printable-invoice {
+    display: block !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 24px 36px !important;
+    background: #090d16 !important;
+    color: #f8fafc !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #printable-invoice * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
 /* Glassmorphism custom classes */
 .glass-panel {
   background: rgba(15, 23, 42, 0.55);

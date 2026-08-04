@@ -16,7 +16,7 @@ import {
 } from '../../lib/orderStatus';
 import {
   Package, Truck, CheckCircle2, Clock, ArrowRight, PackageOpen,
-  ReceiptText, ShieldCheck, ChevronDown, User, Sparkles,
+  ReceiptText, ShieldCheck, ChevronDown, User, Sparkles, XCircle,
 } from 'lucide-react';
 
 const STEP_META = [
@@ -180,11 +180,13 @@ export default function OrdersPage() {
                             <div className="flex items-center gap-2">
                               <h3 className="font-display text-sm font-bold text-white">{order.order_number}</h3>
                               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                                status === 'DELIVERED'
+                                status === 'CANCELLED'
+                                  ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                  : status === 'DELIVERED'
                                   ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                   : status === 'SHIPPED'
                                   ? 'bg-accent-cyan/15 text-accent-cyan border-accent-cyan/30'
-                                  : 'bg-brand-500/15 text-brand-300 border-brand-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                               }`}>
                                 {statusLabel(status)}
                               </span>
@@ -200,36 +202,50 @@ export default function OrdersPage() {
                         </div>
                       </div>
 
-                      {/* Timeline */}
-                      <div className="px-6 py-5">
-                        <div className="relative flex items-center justify-between">
-                          {/* progress line */}
-                          <div className="absolute left-0 right-0 top-5 h-0.5 bg-white/8" />
-                          <motion.div
-                            className="absolute left-0 top-5 h-0.5 bg-gradient-to-r from-brand-500 via-accent-violet to-emerald-500"
-                            initial={{ width: '0%' }}
-                            animate={{ width: `${(progress / 2) * 100}%` }}
-                            transition={{ duration: 0.8, ease: 'easeOut' }}
-                          />
-                          {STEP_META.map((step, i) => {
-                            const active = i <= progress;
-                            return (
-                              <div key={step.label} className="relative flex flex-col items-center gap-2 z-10">
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-300 ${
-                                  active
-                                    ? `bg-gradient-to-br from-brand-600 to-accent-violet text-white border-transparent shadow-lg ${step.glow}`
-                                    : 'bg-background text-slate-600 border-white/10'
-                                }`}>
-                                  <step.icon className="w-4 h-4" />
-                                </div>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider ${active ? 'text-white' : 'text-slate-600'}`}>
-                                  {step.label}
-                                </span>
-                              </div>
-                            );
-                          })}
+                      {/* Timeline / Cancelled banner */}
+                      {status === 'CANCELLED' ? (
+                        <div className="px-6 py-4 my-1">
+                          <div className="w-full bg-rose-500/10 border border-rose-500/25 rounded-2xl p-4 flex items-center justify-between text-rose-300 text-xs font-semibold">
+                            <span className="flex items-center gap-2">
+                              <XCircle className="w-5 h-5 text-rose-400 shrink-0" />
+                              This order has been cancelled by the store administrator.
+                            </span>
+                            <span className="text-[10px] uppercase font-bold text-rose-400 bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 rounded-xl">
+                              Cancelled
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="px-6 py-5">
+                          <div className="relative flex items-center justify-between">
+                            {/* progress line */}
+                            <div className="absolute left-0 right-0 top-5 h-0.5 bg-white/8" />
+                            <motion.div
+                              className="absolute left-0 top-5 h-0.5 bg-gradient-to-r from-brand-500 via-accent-violet to-emerald-500"
+                              initial={{ width: '0%' }}
+                              animate={{ width: `${(progress / 2) * 100}%` }}
+                              transition={{ duration: 0.8, ease: 'easeOut' }}
+                            />
+                            {STEP_META.map((step, i) => {
+                              const active = i <= progress;
+                              return (
+                                <div key={step.label} className="relative flex flex-col items-center gap-2 z-10">
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-300 ${
+                                    active
+                                      ? `bg-gradient-to-br from-brand-600 to-accent-violet text-white border-transparent shadow-lg ${step.glow}`
+                                      : 'bg-background text-slate-600 border-white/10'
+                                  }`}>
+                                    <step.icon className="w-4 h-4" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider ${active ? 'text-white' : 'text-slate-600'}`}>
+                                    {step.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Items preview */}
                       <div className="px-6 pb-5 flex items-center gap-3 overflow-x-auto">

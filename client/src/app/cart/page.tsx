@@ -20,7 +20,7 @@ export default function CartPage() {
     setMounted(true);
   }, []);
 
-  const { items, removeItem, updateQuantity, applyCoupon, discountPercent, getSubtotal, getTotal } = useCartStore();
+  const { items, removeItem, updateQuantity, applyCouponFromDb, discountPercent, getSubtotal, getTotal } = useCartStore();
 
   const cartItems = mounted ? items : [{ product: MOCK_PRODUCTS[0], quantity: 1 }];
 
@@ -29,11 +29,16 @@ export default function CartPage() {
   const shipping = subtotal > 150 ? 0 : 15;
   const total = subtotal - discountAmount + shipping;
 
-  const handleApplyCoupon = () => {
-    if (applyCoupon(couponInput)) {
-      alert('Coupon NEXAI10 Applied! 10% Discount applied.');
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      alert('Please enter a promo coupon code.');
+      return;
+    }
+    const result = await applyCouponFromDb(couponInput);
+    if (result.ok) {
+      alert(`Promo code "${couponInput.trim().toUpperCase()}" applied successfully! ${result.percent}% discount added.`);
     } else {
-      alert('Invalid Coupon Code! Try "NEXAI10" for 10% off.');
+      alert(result.error || 'Invalid promo code!');
     }
   };
 

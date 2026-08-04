@@ -57,42 +57,37 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   applyCoupon: (code) => {
-    if (code.toUpperCase() === 'NEXAI10') {
-      set({ couponCode: code.toUpperCase(), discountPercent: 10 });
-      return true;
+    try {
+      const { useCouponStore } = require('./useCouponStore');
+      const state = useCouponStore.getState();
+      const clean = code.trim().toUpperCase();
+
+      if (state.deletedCouponIds.some((d: string) => String(d).toUpperCase() === clean)) {
+        return false;
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const found = state.coupons.find(
+        (c: any) => c.code === clean && c.status === 'ACTIVE' && !state.deletedCouponIds.includes(c.id) && !state.deletedCouponIds.includes(c.code)
+      );
+      if (found) {
+        set({ couponCode: clean, discountPercent: found.discountPercent });
+        return true;
+      }
+    } catch (e) {
+      console.error('Error checking coupon store:', e);
     }
     return false;
   },
 
   applyCouponFromDb: async (code) => {
-    const normalized = code.trim().toUpperCase();
-    if (!normalized) return { ok: false, error: 'Enter a coupon code' };
-
-    // Validate against the live `coupons` table
-    if (isSupabaseConfigured) {
-      const { data } = await supabase
-        .from('coupons')
-        .select('discount_percent, expiry_date, is_active')
-        .eq('code', normalized)
-        .maybeSingle();
-      if (data && data.is_active) {
-        const notExpired = !data.expiry_date || new Date(data.expiry_date) > new Date();
-        if (notExpired) {
-          const percent = Number(data.discount_percent);
-          set({ couponCode: normalized, discountPercent: percent });
-          return { ok: true, percent };
-        }
-        return { ok: false, error: 'This coupon has expired' };
-      }
+    const { useCouponStore } = await import('./useCouponStore');
+    const result = await useCouponStore.getState().validateCoupon(code);
+    if (result.ok && result.percent) {
+      set({ couponCode: code.trim().toUpperCase(), discountPercent: result.percent });
+      return { ok: true, percent: result.percent };
     }
-
-    // Offline fallback
-    if (normalized === 'NEXAI10') {
-      set({ couponCode: normalized, discountPercent: 10 });
-      return { ok: true, percent: 10 };
-    }
-
-    return { ok: false, error: 'Invalid or inactive coupon code' };
+    return { ok: false, error: result.error || 'Invalid or expired promo code' };
   },
 
   clearCart: () => set({ items: [], couponCode: '', discountPercent: 0 }),

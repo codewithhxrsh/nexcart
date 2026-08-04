@@ -1,38 +1,49 @@
 import { Order } from '../types';
 
-export const ORDER_STEPS = ['PROCESSING', 'SHIPPED', 'DELIVERED'] as const;
+export const ORDER_STEPS = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const;
 export type OrderStep = (typeof ORDER_STEPS)[number];
 
 /**
- * Derives the effective delivery status from the stored status + time elapsed
- * since the order was placed, so a freshly placed order visibly progresses
- * through the timeline without needing a background job.
+ * Returns the explicit status of the order set by admin/system.
  */
 export function effectiveStatus(order: Order): OrderStep {
-  const ageMinutes = (Date.now() - new Date(order.created_at).getTime()) / 60000;
-  if (ageMinutes >= 1440) return 'DELIVERED';
-  if (ageMinutes >= 3) return 'SHIPPED';
-  return (order.status === 'DELIVERED' || order.status === 'SHIPPED' ? order.status : 'PROCESSING') as OrderStep;
+  if (order?.status) {
+    const uppercaseStatus = order.status.toUpperCase();
+    if (uppercaseStatus === 'CANCELLED') return 'CANCELLED';
+    if (uppercaseStatus === 'DELIVERED') return 'DELIVERED';
+    if (uppercaseStatus === 'SHIPPED') return 'SHIPPED';
+    if (uppercaseStatus === 'PROCESSING') return 'PROCESSING';
+  }
+  return 'PROCESSING';
 }
 
 export function stepIndex(status: OrderStep): number {
-  return ORDER_STEPS.indexOf(status);
+  switch (status) {
+    case 'PROCESSING': return 0;
+    case 'SHIPPED': return 1;
+    case 'DELIVERED': return 2;
+    case 'CANCELLED': return -1;
+    default: return 0;
+  }
 }
 
 export function isPastOrCurrent(status: OrderStep, index: number): boolean {
+  if (status === 'CANCELLED') return false;
   return stepIndex(status) >= index;
 }
 
-export function statusLabel(status: OrderStep): string {
-  switch (status) {
+export function statusLabel(status: OrderStep | string): string {
+  switch (status?.toUpperCase()) {
     case 'PROCESSING': return 'Processing';
     case 'SHIPPED': return 'In Transit';
     case 'DELIVERED': return 'Delivered';
-    default: return status;
+    case 'CANCELLED': return 'Cancelled';
+    default: return status || 'Processing';
   }
 }
 
 export function formatOrderDate(iso: string): string {
+  if (!iso) return '';
   return new Date(iso).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
@@ -41,6 +52,7 @@ export function formatOrderDate(iso: string): string {
 }
 
 export function formatOrderTime(iso: string): string {
+  if (!iso) return '';
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 

@@ -5,15 +5,17 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import AiAssistantWidget from '../../components/AiAssistantWidget';
 import FadeIn from '../../components/animations/FadeIn';
-import { Product } from '../../types';
+import { Product, Order } from '../../types';
 import { formatPrice } from '../../lib/utils';
 import { useProductStore } from '../../store/useProductStore';
+import { useOrderStore } from '../../store/useOrderStore';
+import { useCouponStore } from '../../store/useCouponStore';
+import { parseShippingAddress, formatOrderDate } from '../../lib/orderStatus';
 import {
   LayoutDashboard,
   TrendingUp,
   DollarSign,
   ShoppingBag,
-  Users,
   Sparkles,
   Package,
   Plus,
@@ -27,6 +29,13 @@ import {
   CheckCircle2,
   XCircle,
   Building2,
+  Eye,
+  Truck,
+  MapPin,
+  Mail,
+  User,
+  ShieldCheck,
+  Check,
 } from 'lucide-react';
 
 interface Coupon {
@@ -39,26 +48,32 @@ interface Coupon {
 
 export default function AdminDashboardPage() {
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'analytics' | 'products' | 'wholesellers' | 'coupons'>('analytics');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'orders' | 'products' | 'wholesellers' | 'coupons'>('analytics');
   const [isAiOpen, setIsAiOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  const { products, addProduct, updateProduct, deleteProduct, approveProduct, rejectProduct, resetToDefault } = useProductStore();
+  const { orders, fetchAllOrdersAdmin, updateOrderStatusAdmin, updateOrderDetailsAdmin, deleteOrderAdmin } = useOrderStore();
+  const { coupons: storeCoupons, fetchCoupons, addCoupon, deleteCoupon } = useCouponStore();
+
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  const { products, addProduct, updateProduct, deleteProduct, approveProduct, rejectProduct, resetToDefault } = useProductStore();
+    fetchAllOrdersAdmin();
+    fetchCoupons();
+  }, [fetchAllOrdersAdmin, fetchCoupons]);
 
   const productList = mounted ? products : [];
+  const orderList = mounted ? orders : [];
+  const couponList = mounted ? storeCoupons : [];
 
   // Wholeseller Pending Requests Filter
   const pendingWholesellerRequests = productList.filter((p) => p.approvalStatus === 'PENDING');
 
-  // Modals state
+  // Product Modals state
   const [isProductModalOpen, setIsProductModalOpen] = useState<boolean>(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
-  // Form State
+  // Form State for Product
   const [formData, setFormData] = useState({
     title: '',
     brand: '',
@@ -71,13 +86,24 @@ export default function AdminDashboardPage() {
   });
 
   // Coupons State
-  const [coupons, setCoupons] = useState<Coupon[]>([
-    { id: '1', code: 'NEXAI10', discountPercent: 10, status: 'ACTIVE', usedCount: 142 },
-    { id: '2', code: 'SUMMER20', discountPercent: 20, status: 'ACTIVE', usedCount: 88 },
-    { id: '3', code: 'WELCOME5', discountPercent: 5, status: 'EXPIRED', usedCount: 310 },
-  ]);
   const [newCouponCode, setNewCouponCode] = useState('');
   const [newCouponDiscount, setNewCouponDiscount] = useState('15');
+
+  // Orders Management State
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'>('ALL');
+  const [viewingOrder, setViewingOrder] = useState<Order | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [shippingFormData, setShippingFormData] = useState({
+    orderStatus: 'PROCESSING',
+    paymentStatus: 'PAID',
+    fullName: '',
+    email: '',
+    address: '',
+    city: '',
+    postalCode: '',
+    country: '',
+  });
 
   // Filtered Products
   const filteredProducts = productList.filter(
@@ -86,6 +112,21 @@ export default function AdminDashboardPage() {
       p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.category.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // Filtered Orders
+  const filteredOrders = orderList.filter((o) => {
+    const ship = parseShippingAddress(o);
+    const matchesSearch =
+      o.order_number.toLowerCase().includes(orderSearchQuery.toLowerCase()) ||
+      (ship.fullName && ship.fullName.toLowerCase().includes(orderSearchQuery.toLowerCase())) ||
+      (ship.email && ship.email.toLowerCase().includes(orderSearchQuery.toLowerCase())) ||
+      (o.order_items && o.order_items.some((item) => item.products?.title.toLowerCase().includes(orderSearchQuery.toLowerCase())));
+
+    const matchesStatus =
+      orderStatusFilter === 'ALL' || o.status?.toUpperCase() === orderStatusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
 
   // Handle Open Create Modal
   const handleOpenCreateModal = () => {
@@ -192,23 +233,67 @@ export default function AdminDashboardPage() {
   };
 
   // Handle Add Coupon
-  const handleAddCoupon = (e: React.FormEvent) => {
+  const handleAddCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCouponCode) return;
-    const coupon: Coupon = {
-      id: Date.now().toString(),
-      code: newCouponCode.toUpperCase(),
-      discountPercent: parseInt(newCouponDiscount) || 10,
-      status: 'ACTIVE',
-      usedCount: 0,
-    };
-    setCoupons([coupon, ...coupons]);
-    setNewCouponCode('');
+    const discount = parseInt(newCouponDiscount) || 10;
+    const res = await addCoupon(newCouponCode, discount);
+    if (res.success) {
+      alert(`Promo code "${newCouponCode.toUpperCase()}" (${discount}% OFF) created successfully!`);
+      setNewCouponCode('');
+    }
   };
 
   // Handle Delete Coupon
-  const handleDeleteCoupon = (id: string) => {
-    setCoupons(coupons.filter((c) => c.id !== id));
+  const handleDeleteCoupon = async (id: string, code: string) => {
+    if (confirm(`Are you sure you want to delete promo code "${code}"?`)) {
+      await deleteCoupon(id);
+    }
+  };
+
+  // Order Handlers
+  const handleOpenEditOrderModal = (order: Order) => {
+    setEditingOrder(order);
+    const ship = parseShippingAddress(order);
+    setShippingFormData({
+      orderStatus: order.status || 'PROCESSING',
+      paymentStatus: order.payment_status || 'PAID',
+      fullName: ship.fullName || '',
+      email: ship.email || '',
+      address: ship.address || '',
+      city: ship.city || '',
+      postalCode: ship.postalCode || '',
+      country: ship.country || '',
+    });
+  };
+
+  const handleSaveOrderShipping = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOrder) return;
+    await updateOrderDetailsAdmin(editingOrder.id, {
+      status: shippingFormData.orderStatus,
+      paymentStatus: shippingFormData.paymentStatus,
+      shippingAddress: {
+        fullName: shippingFormData.fullName,
+        email: shippingFormData.email,
+        address: shippingFormData.address,
+        city: shippingFormData.city,
+        postalCode: shippingFormData.postalCode,
+        country: shippingFormData.country,
+      },
+    });
+    alert(`Order ${editingOrder.order_number} updated successfully!`);
+    setEditingOrder(null);
+  };
+
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    await updateOrderStatusAdmin(orderId, newStatus);
+  };
+
+  const handleDeleteOrder = async (orderId: string, orderNumber: string) => {
+    if (confirm(`Are you sure you want to delete Order ${orderNumber}?`)) {
+      await deleteOrderAdmin(orderId);
+    }
   };
 
   return (
@@ -264,12 +349,12 @@ export default function AdminDashboardPage() {
 
             <div className="p-5 rounded-2xl glass-card border border-white/10">
               <div className="flex items-center justify-between text-slate-400 mb-3">
-                <span className="text-xs font-bold uppercase tracking-wider">Completed Orders</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Total System Orders</span>
                 <ShoppingBag className="w-5 h-5 text-brand-500" />
               </div>
-              <div className="text-2xl font-black text-white">1,420</div>
+              <div className="text-2xl font-black text-white">{orderList.length} Orders</div>
               <div className="mt-2 text-[11px] text-emerald-400 flex items-center gap-1 font-semibold">
-                <TrendingUp className="w-3.5 h-3.5" /> +12.1% order volume
+                <TrendingUp className="w-3.5 h-3.5" /> Live tracked orders
               </div>
             </div>
 
@@ -294,10 +379,10 @@ export default function AdminDashboardPage() {
         </FadeIn>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-white/10 pb-4 mb-6">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-4 mb-6 overflow-x-auto">
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
               activeTab === 'analytics'
                 ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
                 : 'glass-card text-slate-400 hover:text-white'
@@ -307,8 +392,19 @@ export default function AdminDashboardPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('orders')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+              activeTab === 'orders'
+                ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
+                : 'glass-card text-slate-400 hover:text-white'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4" /> Orders System ({orderList.length})
+          </button>
+
+          <button
             onClick={() => setActiveTab('products')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
               activeTab === 'products'
                 ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
                 : 'glass-card text-slate-400 hover:text-white'
@@ -319,7 +415,7 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('wholesellers')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
               activeTab === 'wholesellers'
                 ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
                 : 'glass-card text-slate-400 hover:text-white'
@@ -330,13 +426,13 @@ export default function AdminDashboardPage() {
 
           <button
             onClick={() => setActiveTab('coupons')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
               activeTab === 'coupons'
                 ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/20'
                 : 'glass-card text-slate-400 hover:text-white'
             }`}
           >
-            <Tag className="w-4 h-4" /> Promo Coupons ({coupons.length})
+            <Tag className="w-4 h-4" /> Promo Coupons ({couponList.length})
           </button>
         </div>
 
@@ -383,31 +479,189 @@ export default function AdminDashboardPage() {
 
               <div className="glass-panel p-6 rounded-3xl border border-surface-border space-y-4">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-accent-cyan" /> Recent Activity
+                  <Clock className="w-5 h-5 text-accent-cyan" /> Recent Live Orders
                 </h3>
                 <div className="space-y-3 text-xs">
-                  <div className="p-3 rounded-2xl glass-card border border-white/5 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-white">Order #ORD-9482</div>
-                      <div className="text-slate-400 text-[11px]">Alex Rivers • AuraSound Pro</div>
-                    </div>
-                    <span className="text-emerald-400 font-bold">$299.99</span>
-                  </div>
-
-                  <div className="p-3 rounded-2xl glass-card border border-white/5 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-white">Order #ORD-9481</div>
-                      <div className="text-slate-400 text-[11px]">Sarah Chen • PulseFit Ultra</div>
-                    </div>
-                    <span className="text-emerald-400 font-bold">$199.99</span>
-                  </div>
+                  {orderList.slice(0, 4).map((ord) => {
+                    const ship = parseShippingAddress(ord);
+                    return (
+                      <div key={ord.id} className="p-3 rounded-2xl glass-card border border-white/5 flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-white">{ord.order_number}</div>
+                          <div className="text-slate-400 text-[11px]">{ship.fullName || 'Customer'} • {ord.status}</div>
+                        </div>
+                        <span className="text-emerald-400 font-bold">{formatPrice(ord.total_amount)}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
           </FadeIn>
         )}
 
-        {/* Tab 2: Products Catalog Management */}
+        {/* Tab 2: Orders System Management */}
+        {activeTab === 'orders' && (
+          <FadeIn>
+            <div className="glass-panel rounded-3xl p-6 border border-surface-border mb-8 space-y-6">
+              {/* Orders Filter Toolbar */}
+              <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div className="relative w-full md:w-80">
+                  <input
+                    type="text"
+                    value={orderSearchQuery}
+                    onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    placeholder="Search by order #, customer name, email..."
+                    className="w-full pl-9 pr-4 py-2.5 rounded-xl glass-panel text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                </div>
+
+                {/* Status Filter Pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+                  {(['ALL', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as const).map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setOrderStatusFilter(st)}
+                      className={`px-3.5 py-1.5 rounded-xl text-[11px] font-bold transition ${
+                        orderStatusFilter === st
+                          ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30'
+                          : 'glass-card text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Orders Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-300">
+                  <thead className="bg-slate-900/60 text-slate-400 font-semibold uppercase tracking-wider border-b border-white/10">
+                    <tr>
+                      <th className="p-3">Order #</th>
+                      <th className="p-3">Customer</th>
+                      <th className="p-3">Items</th>
+                      <th className="p-3">Total Amount</th>
+                      <th className="p-3">Order Status</th>
+                      <th className="p-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {filteredOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400">
+                          No orders found matching your search.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredOrders.map((ord) => {
+                        const ship = parseShippingAddress(ord);
+                        return (
+                          <tr key={ord.id} className="hover:bg-slate-800/40 transition">
+                            <td className="p-3">
+                              <div className="font-bold text-white">{ord.order_number}</div>
+                              <div className="text-[10px] text-slate-500">{formatOrderDate(ord.created_at)}</div>
+                            </td>
+
+                            <td className="p-3">
+                              <div className="font-semibold text-white">{ship.fullName || 'Guest Customer'}</div>
+                              <div className="text-[11px] text-slate-400">{ship.email || 'N/A'}</div>
+                            </td>
+
+                            <td className="p-3">
+                              <div className="flex items-center gap-2">
+                                {ord.order_items && ord.order_items.length > 0 ? (
+                                  <>
+                                    <div className="flex -space-x-2">
+                                      {ord.order_items.slice(0, 3).map((item, idx) => (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          key={idx}
+                                          src={item.products?.images?.[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800'}
+                                          alt={item.products?.title || 'Product'}
+                                          className="w-7 h-7 rounded-lg object-cover border border-white/10"
+                                        />
+                                      ))}
+                                    </div>
+                                    <span className="text-[11px] text-slate-400">
+                                      {ord.order_items.reduce((a, b) => a + b.quantity, 0)} item(s)
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">1 item</span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="p-3">
+                              <div className="font-bold text-white">{formatPrice(ord.total_amount)}</div>
+                              <span className="inline-block px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">
+                                {ord.payment_status || 'PAID'}
+                              </span>
+                            </td>
+
+                            <td className="p-3">
+                              <select
+                                value={ord.status || 'PROCESSING'}
+                                onChange={(e) => handleStatusChange(ord.id, e.target.value)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border focus:outline-none transition ${
+                                  ord.status === 'DELIVERED'
+                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                    : ord.status === 'SHIPPED'
+                                    ? 'bg-sky-500/10 text-sky-400 border-sky-500/30'
+                                    : ord.status === 'CANCELLED'
+                                    ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                    : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                                }`}
+                              >
+                                <option value="PROCESSING" className="bg-slate-900 text-amber-400">PROCESSING</option>
+                                <option value="SHIPPED" className="bg-slate-900 text-sky-400">SHIPPED</option>
+                                <option value="DELIVERED" className="bg-slate-900 text-emerald-400">DELIVERED</option>
+                                <option value="CANCELLED" className="bg-slate-900 text-rose-400">CANCELLED</option>
+                              </select>
+                            </td>
+
+                            <td className="p-3 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => setViewingOrder(ord)}
+                                  className="p-2 rounded-lg glass-card hover:bg-slate-700 text-brand-300 transition"
+                                  title="View Order Details & Receipt"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => handleOpenEditOrderModal(ord)}
+                                  className="p-2 rounded-lg glass-card hover:bg-slate-700 text-slate-300 transition"
+                                  title="Edit Shipping Address"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => handleDeleteOrder(ord.id, ord.order_number)}
+                                  className="p-2 rounded-lg glass-card hover:bg-rose-500/20 text-rose-400 transition"
+                                  title="Delete Order"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </FadeIn>
+        )}
+
+        {/* Tab 3: Products Catalog Management */}
         {activeTab === 'products' && (
           <FadeIn>
             <div className="glass-panel rounded-3xl p-6 border border-surface-border mb-8 space-y-6">
@@ -449,30 +703,34 @@ export default function AdminDashboardPage() {
                         <td className="p-3 font-bold text-white">{formatPrice(prod.discountPrice || prod.price)}</td>
                         <td className="p-3">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              !prod.approvalStatus || prod.approvalStatus === 'APPROVED'
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                : prod.approvalStatus === 'PENDING'
-                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                              prod.approvalStatus === 'APPROVED'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : prod.approvalStatus === 'REJECTED'
+                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                             }`}
                           >
                             {prod.approvalStatus || 'APPROVED'}
                           </span>
                         </td>
-                        <td className="p-3 text-right space-x-2">
-                          <button
-                            onClick={() => handleOpenEditModal(prod)}
-                            className="px-3 py-1 rounded-lg glass-card hover:bg-slate-800 text-slate-200 font-semibold transition inline-flex items-center gap-1"
-                          >
-                            <Edit2 className="w-3 h-3 text-brand-400" /> Edit
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProduct(prod.id, prod.title)}
-                            className="px-3 py-1 rounded-lg bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 font-semibold transition inline-flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" /> Delete
-                          </button>
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => handleOpenEditModal(prod)}
+                              className="p-2 rounded-lg glass-card hover:bg-slate-700 text-slate-300 transition"
+                              title="Edit Product"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteProduct(prod.id, prod.title)}
+                              className="p-2 rounded-lg glass-card hover:bg-rose-500/20 text-rose-400 transition"
+                              title="Delete Product"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -483,53 +741,107 @@ export default function AdminDashboardPage() {
           </FadeIn>
         )}
 
-        {/* Tab 3: Wholeseller Pending Approval Requests */}
+        {/* Tab 4: Wholeseller Requests Management */}
         {activeTab === 'wholesellers' && (
           <FadeIn>
             <div className="glass-panel rounded-3xl p-6 border border-surface-border mb-8 space-y-6">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-amber-400" /> Pending Wholeseller Approval Requests
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-amber-400" /> Pending Wholeseller Listings
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">Review B2B vendor submissions. Accepting a request immediately publishes the product to the store.</p>
+                <span className="text-xs text-slate-400">
+                  Total Pending: <strong className="text-amber-400">{pendingWholesellerRequests.length}</strong>
+                </span>
               </div>
 
-              {pendingWholesellerRequests.length > 0 ? (
+              {pendingWholesellerRequests.length === 0 ? (
+                <div className="p-8 text-center glass-card rounded-2xl text-slate-400 text-xs">
+                  No pending wholeseller product submissions at this time. All submissions have been reviewed!
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {pendingWholesellerRequests.map((prod) => (
+                    <div key={prod.id} className="p-5 rounded-2xl glass-card border border-amber-500/30 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-white text-sm">{prod.title}</div>
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40">
+                          PENDING
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-300 space-y-1">
+                        <div>
+                          <strong>Brand:</strong> {prod.brand} | <strong>Category:</strong> {prod.category}
+                        </div>
+                        <div>
+                          <strong>Requested Price:</strong> {formatPrice(prod.price)} | <strong>Stock:</strong> {prod.stock}
+                        </div>
+                        <p className="text-slate-400 text-[11px] italic mt-1">{prod.aiSummary}</p>
+                      </div>
+                      <div className="pt-2 flex items-center gap-3">
+                        <button
+                          onClick={() => handleApproveWholesellerRequest(prod.id, prod.title)}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Approve & Publish
+                        </button>
+                        <button
+                          onClick={() => handleRejectWholesellerRequest(prod.id, prod.title)}
+                          className="px-4 py-2 rounded-xl glass-card hover:bg-rose-500/20 text-rose-400 text-xs font-bold transition flex items-center justify-center gap-1"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </FadeIn>
+        )}
+
+        {/* Tab 5: Promo Coupons Management */}
+        {activeTab === 'coupons' && (
+          <FadeIn>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+              <div className="lg:col-span-2 glass-panel p-6 rounded-3xl border border-surface-border space-y-4">
+                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                  <Tag className="w-5 h-5 text-brand-400" /> Active Promotional Coupons
+                </h3>
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-300">
                     <thead className="bg-slate-900/60 text-slate-400 font-semibold uppercase tracking-wider border-b border-white/10">
                       <tr>
-                        <th className="p-3">Wholeseller / Vendor</th>
-                        <th className="p-3">Product Title</th>
-                        <th className="p-3">Category</th>
-                        <th className="p-3">Wholesale Price</th>
-                        <th className="p-3">Suggested Retail</th>
-                        <th className="p-3 text-right">Admin Decision</th>
+                        <th className="p-3">Coupon Code</th>
+                        <th className="p-3">Discount</th>
+                        <th className="p-3">Status</th>
+                        <th className="p-3">Times Used</th>
+                        <th className="p-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                      {pendingWholesellerRequests.map((prod) => (
-                        <tr key={prod.id} className="hover:bg-slate-800/40 transition">
-                          <td className="p-3 font-bold text-accent-cyan flex items-center gap-1.5">
-                            <Building2 className="w-3.5 h-3.5 text-brand-400" />
-                            {prod.wholesellerName || prod.brand}
+                      {couponList.map((c) => (
+                        <tr key={c.id} className="hover:bg-slate-800/40 transition">
+                          <td className="p-3 font-mono font-bold text-brand-300">{c.code}</td>
+                          <td className="p-3 font-bold text-white">{c.discountPercent}% OFF</td>
+                          <td className="p-3">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                c.status === 'ACTIVE'
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                              }`}
+                            >
+                              {c.status}
+                            </span>
                           </td>
-                          <td className="p-3 font-semibold text-white truncate max-w-xs">{prod.title}</td>
-                          <td className="p-3">{prod.category}</td>
-                          <td className="p-3 font-bold text-emerald-400">{formatPrice(prod.price)}</td>
-                          <td className="p-3 text-slate-400">{prod.discountPrice ? formatPrice(prod.discountPrice) : '-'}</td>
-                          <td className="p-3 text-right space-x-2">
+                          <td className="p-3">{c.usedCount} times</td>
+                          <td className="p-3 text-right">
                             <button
-                              onClick={() => handleApproveWholesellerRequest(prod.id, prod.title)}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition inline-flex items-center gap-1 shadow-lg shadow-emerald-500/20"
+                              onClick={() => handleDeleteCoupon(c.id, c.code)}
+                              className="p-1.5 rounded-lg glass-card hover:bg-rose-500/20 text-rose-400 transition"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Accept & Publish
-                            </button>
-                            <button
-                              onClick={() => handleRejectWholesellerRequest(prod.id, prod.title)}
-                              className="px-3 py-1.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 text-rose-300 font-bold transition inline-flex items-center gap-1 border border-rose-500/30"
-                            >
-                              <XCircle className="w-3.5 h-3.5" /> Deny / Reject
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </td>
                         </tr>
@@ -537,104 +849,268 @@ export default function AdminDashboardPage() {
                     </tbody>
                   </table>
                 </div>
-              ) : (
-                <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center">
-                  <CheckCircle2 className="w-10 h-10 text-emerald-400 mb-2" />
-                  <span className="font-bold text-white">No Pending Wholeseller Requests</span>
-                  <span>All submitted B2B products have been reviewed.</span>
-                </div>
-              )}
-            </div>
-          </FadeIn>
-        )}
+              </div>
 
-        {/* Tab 4: Coupons & Promo Management */}
-        {activeTab === 'coupons' && (
-          <FadeIn>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-              <div className="lg:col-span-1 glass-panel p-6 rounded-3xl border border-surface-border space-y-4">
+              {/* Add Coupon Form */}
+              <div className="glass-panel p-6 rounded-3xl border border-surface-border space-y-4">
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Tag className="w-5 h-5 text-brand-500" /> Create New Promo Coupon
+                  <Plus className="w-5 h-5 text-accent-violet" /> Create New Promo Code
                 </h3>
                 <form onSubmit={handleAddCoupon} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-slate-400 mb-1">Coupon Code</label>
+                    <label className="block text-slate-300 font-semibold mb-1">Coupon Code</label>
                     <input
                       type="text"
                       value={newCouponCode}
-                      onChange={(e) => setNewCouponCode(e.target.value)}
-                      placeholder="e.g. AUTUMN15"
-                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10 uppercase"
+                      onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. FLASH25"
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white placeholder-slate-500 font-mono uppercase focus:outline-none focus:ring-1 focus:ring-brand-500"
                       required
                     />
                   </div>
+
                   <div>
-                    <label className="block text-slate-400 mb-1">Discount Percentage (%)</label>
+                    <label className="block text-slate-300 font-semibold mb-1">Discount Percentage (%)</label>
                     <input
                       type="number"
                       value={newCouponDiscount}
                       onChange={(e) => setNewCouponDiscount(e.target.value)}
                       placeholder="15"
-                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      min="1"
+                      max="100"
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                       required
                     />
                   </div>
+
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold transition"
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-brand-600 to-accent-violet text-white font-bold shadow-lg hover:opacity-95 transition"
                   >
-                    + Generate Promo Code
+                    Add Coupon Code
                   </button>
                 </form>
-              </div>
-
-              <div className="lg:col-span-2 glass-panel p-6 rounded-3xl border border-surface-border space-y-4">
-                <h3 className="text-base font-bold text-white">Active Promo Coupons</h3>
-                <div className="space-y-3 text-xs">
-                  {coupons.map((c) => (
-                    <div
-                      key={c.id}
-                      className="p-4 rounded-2xl glass-card border border-white/10 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="px-3 py-1 rounded-xl bg-brand-500/20 text-brand-300 font-extrabold tracking-wider uppercase border border-brand-500/30">
-                          {c.code}
-                        </span>
-                        <div>
-                          <div className="font-bold text-white">{c.discountPercent}% OFF Entire Cart</div>
-                          <div className="text-[11px] text-slate-400">Used {c.usedCount} times</div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            c.status === 'ACTIVE'
-                              ? 'bg-emerald-500/20 text-emerald-400'
-                              : 'bg-rose-500/20 text-rose-400'
-                          }`}
-                        >
-                          {c.status}
-                        </span>
-                        <button
-                          onClick={() => handleDeleteCoupon(c.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           </FadeIn>
         )}
 
-        {/* Product Create/Edit Modal */}
+        {/* Modal: Viewing Order Details */}
+        {viewingOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+            <div className="relative w-full max-w-2xl bg-slate-900 border border-white/15 rounded-3xl p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <ShoppingBag className="w-5 h-5 text-brand-400" /> {viewingOrder.order_number}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">Placed on {formatOrderDate(viewingOrder.created_at)}</p>
+                </div>
+                <button onClick={() => setViewingOrder(null)} className="p-2 text-slate-400 hover:text-white rounded-xl">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Order Status & Info */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                <div className="p-3 rounded-2xl glass-card border border-white/5">
+                  <span className="text-[10px] uppercase text-slate-500 font-bold block mb-1">Status</span>
+                  <span className="font-bold text-brand-300">{viewingOrder.status}</span>
+                </div>
+                <div className="p-3 rounded-2xl glass-card border border-white/5">
+                  <span className="text-[10px] uppercase text-slate-500 font-bold block mb-1">Payment</span>
+                  <span className="font-bold text-emerald-400">{viewingOrder.payment_status || 'PAID'}</span>
+                </div>
+                <div className="p-3 rounded-2xl glass-card border border-white/5">
+                  <span className="text-[10px] uppercase text-slate-500 font-bold block mb-1">Total Paid</span>
+                  <span className="font-bold text-white">{formatPrice(viewingOrder.total_amount)}</span>
+                </div>
+              </div>
+
+              {/* Shipping Address Details */}
+              {(() => {
+                const ship = parseShippingAddress(viewingOrder);
+                return (
+                  <div className="p-4 rounded-2xl glass-card border border-white/10 space-y-2 text-xs">
+                    <h4 className="font-bold text-white flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-brand-400" /> Shipping & Customer Details
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300">
+                      <div><strong>Customer:</strong> {ship.fullName || 'N/A'}</div>
+                      <div><strong>Email:</strong> {ship.email || 'N/A'}</div>
+                      <div><strong>Address:</strong> {ship.address || 'N/A'}</div>
+                      <div><strong>City/Zip:</strong> {ship.city} {ship.postalCode}</div>
+                      <div><strong>Country:</strong> {ship.country || 'N/A'}</div>
+                      <div><strong>Method:</strong> {ship.shippingMethod || 'Standard'}</div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Order Items */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-white text-xs">Line Items</h4>
+                <div className="space-y-2">
+                  {viewingOrder.order_items && viewingOrder.order_items.length > 0 ? (
+                    viewingOrder.order_items.map((item) => (
+                      <div key={item.id} className="p-3 rounded-xl glass-card border border-white/5 flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.products?.images?.[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800'}
+                            alt={item.products?.title || 'Product'}
+                            className="w-10 h-10 rounded-lg object-cover"
+                          />
+                          <div>
+                            <div className="font-semibold text-white">{item.products?.title || 'Product Item'}</div>
+                            <div className="text-[11px] text-slate-400">Qty: {item.quantity} × {formatPrice(item.price)}</div>
+                          </div>
+                        </div>
+                        <span className="font-bold text-white">{formatPrice(Number(item.price) * item.quantity)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-slate-400 text-xs p-3 glass-card rounded-xl">No items listed.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Edit Order Shipping Address */}
+        {editingOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+            <div className="relative w-full max-w-lg bg-slate-900 border border-white/15 rounded-3xl p-6 shadow-2xl space-y-6">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <Edit2 className="w-5 h-5 text-brand-400" /> Edit Order {editingOrder.order_number}
+                </h3>
+                <button onClick={() => setEditingOrder(null)} className="p-2 text-slate-400 hover:text-white rounded-xl">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveOrderShipping} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Order Status</label>
+                    <select
+                      value={shippingFormData.orderStatus}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, orderStatus: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10 bg-slate-900 font-bold"
+                    >
+                      <option value="PROCESSING" className="bg-slate-900 text-amber-400">PROCESSING</option>
+                      <option value="SHIPPED" className="bg-slate-900 text-sky-400">SHIPPED</option>
+                      <option value="DELIVERED" className="bg-slate-900 text-emerald-400">DELIVERED</option>
+                      <option value="CANCELLED" className="bg-slate-900 text-rose-400">CANCELLED</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Payment Status</label>
+                    <select
+                      value={shippingFormData.paymentStatus}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, paymentStatus: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10 bg-slate-900 font-bold"
+                    >
+                      <option value="PAID" className="bg-slate-900 text-emerald-400">PAID</option>
+                      <option value="PENDING" className="bg-slate-900 text-amber-400">PENDING</option>
+                      <option value="REFUNDED" className="bg-slate-900 text-rose-400">REFUNDED</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Customer Full Name</label>
+                    <input
+                      type="text"
+                      value={shippingFormData.fullName}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, fullName: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      value={shippingFormData.email}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, email: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Street Address</label>
+                  <input
+                    type="text"
+                    value={shippingFormData.address}
+                    onChange={(e) => setShippingFormData({ ...shippingFormData, address: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">City</label>
+                    <input
+                      type="text"
+                      value={shippingFormData.city}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, city: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Postal Code</label>
+                    <input
+                      type="text"
+                      value={shippingFormData.postalCode}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, postalCode: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Country</label>
+                    <input
+                      type="text"
+                      value={shippingFormData.country}
+                      onChange={(e) => setShippingFormData({ ...shippingFormData, country: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 flex justify-end gap-3 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setEditingOrder(null)}
+                    className="px-4 py-2 rounded-xl glass-card text-slate-300 hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-accent-violet text-white font-bold shadow-lg"
+                  >
+                    Save Shipping Details
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Create or Edit Product */}
         {isProductModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="w-full max-w-xl glass-panel rounded-3xl border border-brand-500/30 p-6 space-y-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+            <div className="relative w-full max-w-xl bg-slate-900 border border-white/15 rounded-3xl p-6 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <Package className="w-5 h-5 text-brand-500" />
@@ -642,7 +1118,7 @@ export default function AdminDashboardPage() {
                 </h3>
                 <button
                   onClick={() => setIsProductModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white"
+                  className="p-2 text-slate-400 hover:text-white rounded-xl"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -655,20 +1131,20 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="e.g. AuraSound Pro ANC"
+                    placeholder="e.g. AuraSound Pro Headphones"
                     className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
                     required
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-slate-300 font-semibold mb-1">Brand</label>
                     <input
                       type="text"
                       value={formData.brand}
                       onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                      placeholder="e.g. AuraSound"
+                      placeholder="e.g. Sony, NexCart"
                       className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10"
                     />
                   </div>
@@ -678,20 +1154,21 @@ export default function AdminDashboardPage() {
                     <select
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 text-white border border-white/10"
+                      className="w-full px-3 py-2 rounded-xl glass-card text-white border border-white/10 bg-slate-900"
                     >
                       <option value="Audio & Sound">Audio & Sound</option>
                       <option value="Wearables">Wearables</option>
                       <option value="Computing & Gaming">Computing & Gaming</option>
                       <option value="Smart Home">Smart Home</option>
-                      <option value="Camera & Vision">Camera & Vision</option>
+                      <option value="Photography">Photography</option>
+                      <option value="Accessories">Accessories</option>
                     </select>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Price ($)</label>
+                    <label className="block text-slate-300 font-semibold mb-1">Regular Price ($)</label>
                     <input
                       type="number"
                       step="0.01"

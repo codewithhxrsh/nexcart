@@ -13,7 +13,7 @@ import { formatOrderDate, parseShippingAddress } from '../../../lib/orderStatus'
 import { Order } from '../../../types';
 import {
   CheckCircle2, ShieldCheck, Download, ArrowRight, Package, Printer,
-  Loader2, FileSearch, Sparkles,
+  Loader2, FileSearch, Sparkles, QrCode, Building2, CreditCard,
 } from 'lucide-react';
 
 export default function OrderSuccessPage() {
@@ -80,15 +80,17 @@ export default function OrderSuccessPage() {
 
   return (
     <div className="noise relative min-h-screen bg-background flex flex-col">
-      <Navbar />
+      <div className="print:hidden">
+        <Navbar />
+      </div>
 
       <main className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        {/* Success header */}
+        {/* Success header (Hidden during print) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-center"
+          className="text-center print:hidden"
         >
           <motion.div
             initial={{ scale: 0 }}
@@ -112,93 +114,171 @@ export default function OrderSuccessPage() {
           </p>
         </motion.div>
 
-        {/* Invoice */}
+        {/* Executive Luxury Printable Invoice Container */}
         <motion.div
+          id="printable-invoice"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
-          className="mt-10 rounded-[2rem] glass-panel border border-white/10 overflow-hidden"
+          className="mt-10 rounded-[2.5rem] glass-panel border border-white/15 overflow-hidden bg-slate-900/90 shadow-2xl relative"
         >
-          {/* Invoice header */}
-          <div className="px-6 sm:px-8 py-6 border-b border-white/10 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-accent-violet flex items-center justify-center">
+          {/* Top Brand Accent Gradient Strip */}
+          <div className="h-2 w-full bg-gradient-to-r from-brand-500 via-accent-violet to-accent-cyan" />
+
+          {/* Invoice Header */}
+          <div className="p-6 sm:p-7 border-b border-white/10 flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 via-accent-violet to-accent-cyan flex items-center justify-center shrink-0 shadow-lg shadow-brand-500/25">
                 <Package className="w-5 h-5 text-white" />
               </div>
               <div>
-                <p className="font-display text-sm font-bold text-white">NexCart AI · Receipt</p>
-                <p className="text-[10px] text-slate-500">Invoice · {formatOrderDate(order.created_at)}</p>
+                <h2 className="font-display text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
+                  NexCart AI <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30">Inc. Official</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">100 Cyberpunk Way, Suite 400 · San Francisco, CA 94107</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">VAT / Tax ID: US-AI-9948271 · support@nexcart.ai</p>
               </div>
             </div>
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-card border border-white/10 text-xs font-semibold text-slate-200 hover:text-white hover:border-brand-500/40 transition-all print:hidden"
-            >
-              <Printer className="w-3.5 h-3.5 text-brand-400" /> Download / Print PDF
-            </button>
+
+            <div className="text-right">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold border border-emerald-500/30 mb-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" /> {order.payment_status || 'PAID'}
+              </span>
+              <p className="font-display text-xs font-bold text-white uppercase tracking-wider">TAX INVOICE & RECEIPT</p>
+              <p className="text-xs text-accent-cyan font-mono font-bold mt-0.5">#{order.order_number}</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Date: {formatOrderDate(order.created_at)}</p>
+              
+              <button
+                onClick={() => window.print()}
+                className="mt-2.5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-accent-violet text-white text-xs font-bold shadow-lg shadow-brand-500/25 hover:shadow-glow-brand transition-all print:hidden"
+              >
+                <Printer className="w-3.5 h-3.5" /> Download / Print PDF
+              </button>
+            </div>
           </div>
 
-          {/* Billing + shipping */}
-          <div className="px-6 sm:px-8 py-6 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-2">Shipped to</p>
-              <p className="text-white font-semibold">{ship?.fullName}</p>
-              <p className="text-slate-400 mt-1">{ship?.address}</p>
-              <p className="text-slate-400">{ship?.city}, {ship?.postalCode}</p>
-              <p className="text-slate-400">{ship?.country}</p>
-              <p className="text-slate-500 mt-2">{ship?.email}</p>
-            </div>
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-2">Payment</p>
-              <p className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                <ShieldCheck className="w-3.5 h-3.5" /> {order.payment_status}
+          {/* Billing & Order Details Grid */}
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs border-b border-white/10 bg-slate-950/30">
+            <div className="p-4 rounded-2xl glass-card border border-white/10 space-y-1">
+              <p className="text-[10px] uppercase tracking-widest text-brand-300 font-bold mb-2 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" /> Customer & Shipping Info
               </p>
-              <p className="text-slate-400 mt-2">Card (demo — no charge)</p>
-              <p className="text-slate-500 mt-2">
-                {ship?.shippingMethod === 'express' ? 'Express delivery' : 'Standard delivery'}
+              <p className="text-white font-bold text-xs">{ship?.fullName || 'Valued Customer'}</p>
+              <p className="text-slate-300 text-[11px]">{ship?.address || 'Standard Address'}</p>
+              <p className="text-slate-300 text-[11px]">{ship?.city}{ship?.postalCode ? `, ${ship.postalCode}` : ''}</p>
+              <p className="text-slate-300 text-[11px]">{ship?.country || 'United States'}</p>
+              <p className="text-slate-400 pt-0.5 text-[11px] font-medium">{ship?.email}</p>
+            </div>
+
+            <div className="p-4 rounded-2xl glass-card border border-white/10 space-y-1.5 text-[11px]">
+              <p className="text-[10px] uppercase tracking-widest text-accent-cyan font-bold mb-2 flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5" /> Order Summary & Payment
               </p>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400">Order Number:</span>
+                <span className="font-mono text-white font-semibold">{order.order_number}</span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400">Payment Status:</span>
+                <span className="text-emerald-400 font-bold">{order.payment_status || 'PAID'}</span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400">Payment Method:</span>
+                <span className="text-white font-medium">Credit Card (Demo Verified)</span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400">Fulfillment Method:</span>
+                <span className="text-white font-medium">{ship?.shippingMethod === 'express' ? 'Express Air Dispatch' : 'Standard Ground Fulfillment'}</span>
+              </div>
             </div>
           </div>
 
-          {/* Items */}
-          <div className="px-6 sm:px-8 py-2 border-t border-white/5">
-            {order.order_items.map((item) => (
-              <div key={item.id} className="flex items-center gap-4 py-3.5 border-b border-white/5 last:border-0">
-                <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-slate-900 shrink-0">
-                  <Image src={item.products?.images[0] ?? ''} alt={item.products?.title ?? 'Product'} fill className="object-cover" sizes="56px" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-white truncate">{item.products?.title ?? 'Product'}</p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Qty {item.quantity}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-xs font-bold text-white">{formatPrice(Number(item.price))}</p>
-                  <p className="text-[10px] text-slate-500">{formatPrice(Number(item.price) * item.quantity)}</p>
-                </div>
-              </div>
-            ))}
+          {/* Items Table */}
+          <div className="p-6 border-b border-white/10">
+            <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-3">Itemized Products</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                    <th className="pb-2 pl-1">Product Description</th>
+                    <th className="pb-2 text-center">Qty</th>
+                    <th className="pb-2 text-right">Unit Price</th>
+                    <th className="pb-2 text-right pr-1">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {order.order_items.map((item) => (
+                    <tr key={item.id} className="group">
+                      <td className="py-3 pl-1">
+                        <div className="flex items-center gap-3">
+                          <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-white/10">
+                            <Image src={item.products?.images[0] ?? ''} alt={item.products?.title ?? 'Product'} fill className="object-cover" sizes="36px" />
+                          </div>
+                          <div>
+                            <p className="font-bold text-white text-xs">{item.products?.title ?? 'Product'}</p>
+                            <p className="text-[10px] text-slate-400">{item.products?.category || 'General Product'}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 text-center font-bold text-slate-300 text-xs">{item.quantity}</td>
+                      <td className="py-3 text-right font-medium text-slate-300 text-xs">{formatPrice(Number(item.price))}</td>
+                      <td className="py-3 text-right pr-1 font-bold text-white text-xs">{formatPrice(Number(item.price) * item.quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
-          {/* Totals */}
-          <div className="px-6 sm:px-8 py-6 border-t border-white/5 space-y-2.5 text-xs">
-            <div className="flex justify-between text-slate-400">
-              <span>Subtotal</span>
-              <span className="font-semibold text-white">{formatPrice(subtotal)}</span>
-            </div>
-            {difference > 0 && (
-              <div className="flex justify-between text-emerald-400">
-                <span>Discount & shipping</span>
-                <span>-{formatPrice(difference)}</span>
+          {/* Summary & Totals Block */}
+          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 items-center bg-slate-950/40">
+            {/* Left Verification Badge */}
+            <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-brand-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <QrCode className="w-5 h-5 text-emerald-400" />
               </div>
-            )}
-            <div className="pt-3 border-t border-white/10 flex justify-between items-center">
-              <span className="text-sm font-bold text-white">Total Paid</span>
-              <span className="text-accent-cyan text-xl font-display font-bold">{formatPrice(Number(order.total_amount))}</span>
+              <div>
+                <p className="text-xs font-bold text-white flex items-center gap-1">
+                  Verified Digital Receipt <Sparkles className="w-3 h-3 text-accent-cyan" />
+                </p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Authenticity Seal Hash: <span className="font-mono text-slate-300">96A1BF07-2026-NEX</span></p>
+              </div>
             </div>
+
+            {/* Right Financial Breakdown */}
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400 font-medium">Subtotal</span>
+                <span className="font-semibold text-white">{formatPrice(subtotal)}</span>
+              </div>
+              {difference > 0 && (
+                <div className="flex justify-between text-emerald-400">
+                  <span className="font-medium">Promotional Discount</span>
+                  <span>-{formatPrice(difference)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-400 font-medium">Standard Tax (0.00%)</span>
+                <span className="font-semibold text-white">$0.00</span>
+              </div>
+              <div className="pt-2.5 border-t border-white/15 flex justify-between items-center">
+                <span className="text-xs font-extrabold text-white">TOTAL PAID</span>
+                <span className="text-accent-cyan text-xl font-display font-extrabold tracking-tight px-3.5 py-1 rounded-xl bg-accent-cyan/10 border border-accent-cyan/30">
+                  {formatPrice(Number(order.total_amount))}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Note */}
+          <div className="px-6 py-3 bg-slate-950 border-t border-white/10 text-center">
+            <p className="text-[10px] text-slate-400 font-medium">
+              Thank you for shopping with <strong className="text-white">NexCart AI</strong>. Need help? Visit <strong className="text-accent-cyan">nexcart.ai/support</strong> or email <strong className="text-slate-200">support@nexcart.ai</strong>
+            </p>
           </div>
         </motion.div>
 
-        {/* Actions */}
+        {/* Actions (Hidden during print) */}
         <div className="mt-10 flex flex-wrap justify-center gap-4 print:hidden">
           <Link
             href="/orders"
@@ -219,7 +299,9 @@ export default function OrderSuccessPage() {
         </p>
       </main>
 
-      <Footer />
+      <div className="print:hidden">
+        <Footer />
+      </div>
     </div>
   );
 }

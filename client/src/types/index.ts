@@ -84,5 +84,14 @@ export interface Order {
   payment_status: string;
   shipping_address: string | Record<string, unknown>;
   created_at: string;
+  updated_at?: string;
   order_items: OrderItem[];
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountPercent: number;
+  status: 'ACTIVE' | 'EXPIRED';
+  usedCount: number;
 }
