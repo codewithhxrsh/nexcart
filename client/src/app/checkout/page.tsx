@@ -25,6 +25,7 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
   const [placing, setPlacing] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [couponMsg, setCouponMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -48,8 +49,10 @@ export default function CheckoutPage() {
   }, [user?.email, user?.name]);
 
   useEffect(() => {
-    if (mounted && user && cart.items.length === 0) router.push('/products');
-  }, [mounted, user, cart.items.length, router]);
+    if (mounted && user && cart.items.length === 0 && !isSubmitted && !placing) {
+      router.push('/products');
+    }
+  }, [mounted, user, cart.items.length, isSubmitted, placing, router]);
 
   const subtotal = mounted ? cart.getSubtotal() : 0;
   const discountAmount = (subtotal * cart.discountPercent) / 100;
@@ -86,11 +89,13 @@ export default function CheckoutPage() {
       shipping: shippingFee,
       total: finalTotal,
     });
-    setPlacing(false);
     if (result.error) {
+      setPlacing(false);
       setCouponMsg({ ok: false, text: result.error });
       return;
     }
+    setIsSubmitted(true);
+    setPlacing(false);
     cart.clearCart();
     router.push(`/orders/success?orderId=${result.order?.id}`);
   };

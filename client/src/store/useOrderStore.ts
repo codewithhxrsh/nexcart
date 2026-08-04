@@ -34,7 +34,7 @@ function generateOrderNumber(): string {
   return `ORD-${year}-${ts}${rand}`;
 }
 
-export const useOrderStore = create<OrderState>((set) => ({
+export const useOrderStore = create<OrderState>((set, get) => ({
   orders: [],
   loading: false,
   error: null,
@@ -55,6 +55,9 @@ export const useOrderStore = create<OrderState>((set) => ({
   },
 
   fetchOrderById: async (id) => {
+    const existing = get().orders.find((o) => o.id === id);
+    if (existing) return existing;
+
     if (!isSupabaseConfigured) return null;
     const { data, error } = await supabase
       .from('orders')
@@ -74,7 +77,9 @@ export const useOrderStore = create<OrderState>((set) => ({
     if (input.items.length === 0) return { error: 'Your cart is empty.' };
 
     const orderNumber = generateOrderNumber();
-    const { data, error } = await supabase
+
+    // 1. Insert master order record
+    const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .insert({
         order_number: orderNumber,
@@ -82,7 +87,7 @@ export const useOrderStore = create<OrderState>((set) => ({
         total_amount: Math.round(input.total * 100) / 100,
         status: 'PROCESSING',
         payment_status: 'PAID',
-        shipping_address: {
+        shipping_address: JSON.stringify({
           fullName: input.fullName,
           email: input.email,
           address: input.address,
@@ -90,19 +95,55 @@ export const useOrderStore = create<OrderState>((set) => ({
           postalCode: input.postalCode,
           country: input.country,
           shippingMethod: input.shippingMethod,
-        },
+        }),
+      })
+      .select()
+      .single();
+
+    if (orderError || !orderData) {
+      return { error: orderError?.message ?? 'Failed to create order.' };
+    }
+
+    // 2. Insert line items into order_items table
+    const itemsToInsert = input.items.map((i) => ({
+      order_id: orderData.id,
+      product_id: i.product.id,
+      quantity: i.quantity,
+      price: i.product.discountPrice || i.product.price,
+    }));
+
+    const { error: itemsError } = await supabase
+      .from('order_items')
+      .insert(itemsToInsert);
+
+    if (itemsError) {
+      return { error: itemsError.message };
+    }
+
+    // 3. Fetch populated order with relational joins
+    const { data: fullOrder, error: fetchError } = await supabase
+      .from('orders')
+      .select('*, order_items(*, products(*))')
+      .eq('id', orderData.id)
+      .single();
+
+    if (fetchError || !fullOrder) {
+      const fallbackOrder = {
+        ...orderData,
         order_items: input.items.map((i) => ({
+          id: Math.random().toString(),
+          order_id: orderData.id,
           product_id: i.product.id,
           quantity: i.quantity,
           price: i.product.discountPrice || i.product.price,
+          products: i.product,
         })),
-      })
-      .select('*, order_items(*, products(*))')
-      .single();
+      } as unknown as Order;
+      set((state) => ({ orders: [fallbackOrder, ...state.orders] }));
+      return { order: fallbackOrder };
+    }
 
-    if (error) return { error: error.message };
-
-    const order = data as Order;
+    const order = fullOrder as Order;
     set((state) => ({ orders: [order, ...state.orders] }));
     return { order };
   },

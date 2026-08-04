@@ -190,6 +190,14 @@ drop policy if exists "Coupons are viewable by everyone" on public.coupons;
 create policy "Coupons are viewable by everyone"
   on public.coupons for select using (true);
 
+-- Ensure anon/authenticated/service_role can use the public tables.
+-- Without these grants, PostgREST hides table relationships from the role
+-- and embedded selects like order_items(*) fail to resolve.
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+grant all on all functions in schema public to anon, authenticated, service_role;
+
 -- Refresh the PostgREST schema cache so embedded relationships
 -- (e.g. orders -> order_items -> products) resolve immediately.
 notify pgrst, 'reload schema';
